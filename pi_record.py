@@ -1,0 +1,159 @@
+"""Bounded, read-only MPU6500 recorder for evidence that engineering experiments can reuse.
+
+Raw samples go to an append-only JSONL file. No register is written. Each window takes the same
+I2C lock as pi_imu and is refused while a RAPTOR reader runs. Recording pauses while an assistant
+session runs its own IMU or location monitor, so there is one periodic reader from this project.
+
+  python3 -I -B pi_record.py --hours 8          (on the Pi, system interpreter, for python3-smbus)
+  touch ~/physical_ai/recordings/STOP           (ask it to finish)
+"""
+import argparse
+import base64
+import json
+import os
+import shutil
+import sqlite3
+import struct
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import pi_imu  # noqa: E402
+
+FRAME = struct.Struct(">I7h")  # offset in 0.1 ms, then ax ay az temp gx gy gz as raw counts
+TEMP_C = lambda raw: raw / 333.87 + 21.0  # MPU-6500 register map: 333.87 LSB/C, 21 C offset
+PERIOD_S, SHORT_S, LONG_S, LONG_EVERY_S = 20, 2.5, 60, 900
+MAX_MB, MIN_FREE_GB, MAX_CPU_C = 24, 5, 78
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def locked(path, table="/proc/locks"):
+    """True if any process holds a lock on path. Reads the kernel table, so it never takes the lock itself."""
+    try:
+        node = os.stat(path)
+        key = f"{os.major(node.st_dev):02x}:{os.minor(node.st_dev):02x}:{node.st_ino}"
+        return any(key in line.split() for line in Path(table).read_text().splitlines())
+    except FileNotFoundError:
+        return False
+
+
+def monitoring(base):
+    """True while an assistant session runs its own IMU or location monitor. Other sessions may share the
+    sensor, because both sides hold the same I2C lock for each window."""
+    if not locked(base / "agent.lock"):
+        return False
+    try:
+        db = sqlite3.connect(f"file:{(base / 'missions.sqlite3').as_posix()}?mode=ro", uri=True, timeout=1)
+        try:
+            return bool(db.execute("SELECT (SELECT COUNT(*) FROM missions) AND NOT (SELECT paused FROM settings WHERE id=1)").fetchone()[0])
+        finally:
+            db.close()
+    except sqlite3.Error:
+        return True  # state unknown: stay out of the way
+
+
+def capture(bus, seconds, yield_to=lambda: False, clock=time.monotonic, pause=time.sleep):
+    """Raw frames at about 50 Hz. Returns a partial window marked INTERRUPTED if asked to yield."""
+    reg = lambda i: bus.read_byte_data(pi_imu.ADDRESS, i)
+    if reg(0x75) != 0x70:
+        return {"status": "UNEXPECTED_ID"}
+    config = [reg(i) for i in (0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x6B, 0x6C)]
+    gyro, accel = config[2], config[3]
+    if config[5] & 0x70 or config[6] & 0x3F:
+        return {"status": "ASLEEP_OR_LIMITED", "config": config}
+    if (gyro | accel) & 0xE0 or gyro & 0x04:
+        return {"status": "NONSTANDARD_CONFIG", "config": config}
+    start, stamp, frames, status = clock(), utc(), [], "RECORDED"
+    while clock() - start < seconds:
+        if frames and len(frames) % 50 == 0 and yield_to():
+            status = "INTERRUPTED"
+            break
+        data = bytes(bus.read_i2c_block_data(pi_imu.ADDRESS, 0x3B, 14))
+        frames.append(FRAME.pack(int((clock() - start) * 10000), *struct.unpack(">7h", data)))
+        pause(0.02)
+    if config != [reg(i) for i in (0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x6B, 0x6C)]:
+        return {"status": "CONFIG_CHANGED", "config": config}
+    return {"status": status, "utc": stamp, "n": len(frames), "elapsed_s": round(clock() - start, 4),
+            "config": config, "accel_range_g": 2 << ((accel >> 3) & 3), "gyro_range_dps": 250 << ((gyro >> 3) & 3),
+            "raw": base64.b64encode(b"".join(frames)).decode("ascii")}
+
+
+def decode(window):
+    """Physical units from one recorded window: (t_s, accel_g, temp_c, gyro_dps) per sample."""
+    a = window["accel_range_g"] / 32768
+    g = window["gyro_range_dps"] / 250 / 131
+    return [(t / 10000, (ax * a, ay * a, az * a), TEMP_C(temp), (gx * g, gy * g, gz * g))
+            for t, ax, ay, az, temp, gx, gy, gz in FRAME.iter_unpack(base64.b64decode(window["raw"]))]
+
+
+def cpu_c():
+    try:
+        return int(Path("/sys/class/thermal/thermal_zone0/temp").read_text()) / 1000
+    except (OSError, ValueError):
+        return None
+
+
+def record(folder, hours, base, read=pi_imu.check, clock=time.monotonic, sleep=time.sleep, busy=None):
+    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    stop_file = folder / "STOP"
+    busy = busy or (lambda: monitoring(base))
+    path = folder / f"imu-{datetime.now(timezone.utc):%Y%m%dT%H%M%SZ}.jsonl"
+    begin, last_long, misses, reason = clock(), None, 0, "TIME_LIMIT"
+    with path.open("x", encoding="ascii") as out:
+        def write(row):
+            out.write(json.dumps(row, separators=(",", ":")) + "\n")
+            out.flush()
+        write({"kind": "header", "source": "REAL_SENSOR", "sensor": "MPU6500", "bus": pi_imu.BUS, "address": hex(pi_imu.ADDRESS),
+               "utc": utc(), "nominal_period_s": PERIOD_S, "frame": ">I7h offset_0.1ms ax ay az temp gx gy gz",
+               "stationarity": "ASSUMED, operator reported the device may stay still overnight", "pid": os.getpid()})
+        while clock() - begin < hours * 3600:
+            if stop_file.exists():
+                reason = "STOP_FILE"
+                break
+            if path.stat().st_size > MAX_MB * 1e6 or shutil.disk_usage(folder).free < MIN_FREE_GB * 1e9:
+                reason = "STORAGE_LIMIT"
+                break
+            tick, temp = clock(), cpu_c()
+            if busy():
+                row = {"status": "YIELDED_TO_ASSISTANT"}
+            elif temp is not None and temp >= MAX_CPU_C:
+                row = {"status": "CPU_HOT"}
+            else:
+                long = last_long is None or tick - last_long >= LONG_EVERY_S
+                row = read(lambda bus: capture(bus, LONG_S if long else SHORT_S, busy))
+                if long and row["status"] == "RECORDED":
+                    last_long = tick
+            row.setdefault("utc", utc())
+            write({"kind": "window", **row, "mono_s": round(tick - begin, 3), "cpu_c": temp,
+                   "load1": round(os.getloadavg()[0], 2) if hasattr(os, "getloadavg") else None})
+            misses = 0 if row["status"] in ("RECORDED", "YIELDED_TO_ASSISTANT", "INTERRUPTED") else misses + 1
+            # Back off on a sensor that does not answer instead of hammering the bus.
+            sleep(max(0.5, min(600, PERIOD_S * 2 ** min(misses, 5)) - (clock() - tick)))
+        write({"kind": "end", "reason": reason, "utc": utc()})
+    return path
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    p.add_argument("--hours", type=float, default=8)
+    a = p.parse_args()
+    if not 0 < a.hours <= 12:
+        p.error("--hours must be above 0 and at most 12")
+    home = Path.home() / "physical_ai"
+    if home.is_symlink() or not home.is_dir():
+        sys.exit("Expected the project folder ~/physical_ai")
+    os.umask(0o077)
+    os.nice(15)
+    import fcntl
+    (home / "recordings").mkdir(mode=0o700, exist_ok=True)
+    guard = open(home / "recordings/recorder.lock", "a")
+    try:
+        fcntl.flock(guard, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        sys.exit("A recorder is already running")
+    print(record(home / "recordings", a.hours, home), flush=True)

@@ -1,0 +1,16 @@
+# Optional systemd USER unit. Not installed by any script. See AGENT_CORE.md.
+[Unit]
+Description=Physical AI engineering assistant
+
+[Service]
+WorkingDirectory=%h/physical_ai/current
+ExecStart=/usr/bin/python3 -E -u pi4.py --local --model both --assistant --service
+Nice=10
+MemoryMax=2500M
+Restart=on-failure
+RestartSec=30
+StandardOutput=null
+TimeoutStopSec=60
+
+[Install]
+WantedBy=default.target

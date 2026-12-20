@@ -1,0 +1,56 @@
+# Experiment engine
+
+## What is tested
+
+A solution estimates a slowly changing quantity, such as gyro bias, from earlier rest data. It is scored by how well it predicts windows measured at least a fixed time later. That gap stands for the period in which the device moves and cannot re-measure its bias.
+
+Solutions are written in a small language, for example:
+
+```
+median(last(5, history))                                current method
+blend(0.5, mean(history), ema(900, quiet(0.6, history)))
+```
+
+It has 14 operations: selection (`last`, `recent`), outlier and noise filters (`inlier`, `quiet`), temperature compensation (`temp_adjust`), estimators (`mean`, `median`, `trimmed`, `huber`, `weighted`, `ema`, `zero`) and `blend`. Text is parsed against this table with types, parameter limits and at most 12 operations. It is never run as code.
+
+## Order of work
+
+1. Windows are sorted by time: the first half is for development, the next quarter for selection, and the last quarter is withheld.
+2. The current method, "no correction", textbook methods, earlier good solutions and model proposals are scored on development data. The rest of the budget (60) goes to variations of the best ones. Solutions that behave exactly like a tested one are dropped.
+3. The best six, and up to three simpler ones within 2 % of the best, are scored on the selection data. Where the data cannot separate them from the best, the simplest is chosen.
+4. That one solution meets the withheld windows once, next to the current method. The period is then marked as used.
+5. `recheck objective <n>` repeats step 4 on later data without any tuning.
+
+## Verdicts
+
+| Verdict | Condition |
+|---|---|
+| `IMPROVED` | The whole 95 % interval of the error ratio is below 1 and the error is at least 5 % lower |
+| `REGRESSION` | The whole interval is above 1 |
+| `NO_MEASURABLE_IMPROVEMENT` | Anything else. The current method stays recommended |
+
+The interval comes from a paired block bootstrap, because neighbouring errors are correlated.
+
+## Protection against false results
+
+- Withheld rows are not passed to the evaluator during development. A test replaces them with nonsense and checks that the choice does not change.
+- A prediction never uses data newer than the gap allows.
+- A change of sensor range, filter setting or device pose starts a new dataset.
+- Only data recorded from the real sensor can satisfy a success criterion.
+- On 320 synthetic datasets, none of the 86 challengers that were not truly better was called "improved".
+
+## Limits
+
+- Rest is assumed. A slow constant rotation would look like bias.
+- At least 80 windows are needed, 20 of them untouched, and more with a long gap.
+- "Without window noise" assumes white noise within a window.
+- Integrated error over 60 s uses separate continuous records at rest. It is not a motion test.
+
+## Recording
+
+```bash
+python3 -I -B pi_record.py --hours 8     # on the Pi, read-only, about 3 windows per minute
+touch ~/physical_ai/recordings/STOP      # finish early, remove the file before the next recording
+```
+
+It keeps raw samples at about 50 Hz for 2.5 s every 20 s, and one 60 s record every 15 minutes. It stops at 24 MB, below 5 GB of free space, or at the time limit. It gives way to RAPTOR readers and to the assistant's own monitor.
