@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 import json
 import re
 import signal
+import subprocess
 import time
 
 from engineering import drive_preview
@@ -11,14 +12,16 @@ from rpi.pi_wheel_demo import pi_inference, validated
 
 PORT = "/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_0001-if00-port0"
 BAUD = 115200
-PULSE_S = .25
-COMMANDS = {"forward": b"I 25\n", "left": b"L 50\n", "right": b"R 50\n"}
+HEARTBEAT_S = .25
+PULSE_TICKS = 2
+COMMANDS = {"forward": b"I 30\n", "left": b"L 60\n", "right": b"R 60\n"}
 STOP = b"S\n"
 NUM = rb"(-?\d+(?:\.\d+)?)"
 # Test 9 v2 reports two wheel target/measured pairs and unwrapped "donus" and "yol" fields.
 TELEMETRY = re.compile(
     rb"^([A-Z]+)\s+\| SOL\s+" + NUM + rb"/\s*" + NUM + rb" rpm[^|]*\| SAG\s+"
-    + NUM + rb"/\s*" + NUM + rb" rpm[^|]*\| x\s+[^|]+\bdonus\s+[^|]+\byol\s+[^|]+\|"
+    + NUM + rb"/\s*" + NUM + rb" rpm[^|]*\| x\s+" + NUM + rb"\s+y\s+" + NUM
+    + rb" cm\s+donus\s+" + NUM + rb"\s+yol\s+" + NUM + rb" cm\s*\|"
 )
 
 
@@ -29,6 +32,10 @@ class Wheels:
     left_rpm: float
     right_target_rpm: float
     right_rpm: float
+    x_cm: float
+    y_cm: float
+    heading_deg: float
+    path_cm: float
 
     def idle(self):
         return (self.mode == "DUR" and self.left_target_rpm == self.right_target_rpm == 0
@@ -43,7 +50,7 @@ def parse(line):
     return None
 
 
-def settle(port, *, timeout=1.6, reject_moving=False):
+def settle(port, *, timeout=1.5, reject_moving=False):
     """Require consecutive fresh stopped samples from the supported telemetry format."""
     port.reset_input_buffer()
     deadline = time.monotonic() + timeout
@@ -75,8 +82,9 @@ def pulse(port, intent, *, wait=time.sleep):
         raise ValueError("Unsupported drive intent")
     settle(port, reject_moving=True)
     try:
-        write(port, command)
-        wait(PULSE_S)
+        for _ in range(PULSE_TICKS):
+            write(port, command)
+            wait(HEARTBEAT_S)
     finally:
         write(port, STOP)
     return settle(port)
@@ -85,10 +93,18 @@ def pulse(port, intent, *, wait=time.sleep):
 def open_controller():
     import serial
 
+    for command in (["pgrep", "-f", "[p]i_bridge.py"], ["fuser", PORT]):
+        if subprocess.run(command, capture_output=True).returncode != 1:
+            raise RuntimeError("The Wi-Fi bridge or another process may own the ESP32 serial port")
     port = serial.Serial(port=None, baudrate=BAUD, timeout=.12, write_timeout=.2, exclusive=True)
     port.dtr = port.rts = False
     port.port = PORT
     port.open()
+    try:
+        time.sleep(2)
+    except BaseException:
+        port.close()
+        raise
     return port
 
 

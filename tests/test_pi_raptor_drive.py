@@ -38,12 +38,12 @@ class RaptorDriveTests(unittest.TestCase):
         self.assertEqual(port.writes, [])
 
     def test_pulses_stop_and_recheck_forwards_and_turns(self):
-        for intent, expected in (("forward", b"I 25\n"), ("left", b"L 50\n"), ("right", b"R 50\n")):
+        for intent, expected in (("forward", b"I 30\n"), ("left", b"L 60\n"), ("right", b"R 60\n")):
             with self.subTest(intent=intent):
                 port, waits = FakePort(), []
                 self.assertTrue(drive.pulse(port, intent, wait=waits.append).idle())
-                self.assertEqual(port.writes, [expected, b"S\n"])
-                self.assertEqual(waits, [.25])
+                self.assertEqual(port.writes, [expected, expected, b"S\n"])
+                self.assertEqual(waits, [.25, .25])
                 self.assertEqual(port.resets, 2)
         port = FakePort()
         self.assertTrue(drive.pulse(port, "stop").idle())
@@ -57,4 +57,4 @@ class RaptorDriveTests(unittest.TestCase):
 
         with self.assertRaises(KeyboardInterrupt):
             drive.pulse(port, "forward", wait=interrupted)
-        self.assertEqual(port.writes, [b"I 25\n", b"S\n"])
+        self.assertEqual(port.writes, [b"I 30\n", b"S\n"])
