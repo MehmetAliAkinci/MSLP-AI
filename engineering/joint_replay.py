@@ -4,7 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 import sys
 
-from . import fault_isolation, motion_learning, sensor_evidence
+from . import fault_isolation, sensor_evidence
 
 CASES = {
     "k3_motion": "K2 + K3 · Diagnose yaw and compare recovery paths",
@@ -29,7 +29,7 @@ def vision_available():
     return hasattr(cv2, "calcOpticalFlowPyrLK")
 
 
-def replay(case, path):
+def replay(case):
     direction = "left" if case == "k3_motion" else "conflict"
     rows = sensor_evidence.synthetic_sequence(direction, recover=case == "k3_recovery")
     isolation = fault_isolation.diagnose(rows)
@@ -39,8 +39,4 @@ def replay(case, path):
         "trace": isolation["trace"],
         "flow": [asdict(row.flow) for row in rows],
     }
-    report = {"fault": evidence["k3"]}
-    if case == "k3_motion":
-        result = motion_learning.experiment(path)
-        report["motion"] = motion_learning.compact(result)
-    return evidence, report
+    return evidence, {"fault": evidence["k3"]}

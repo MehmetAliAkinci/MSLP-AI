@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 
-from engineering import joint_replay, plasticity, search_mission, wheel_cases
+from engineering import joint_replay, motion_learning, plasticity, search_mission, wheel_cases
 from engineering.providers import OpenAICompatible
 from engineering.wheel_perception import analyze
 
@@ -52,7 +52,7 @@ def utc():
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
-def request_for(evidence, source, hardware=None):
+def request_for(evidence, source, hardware=None, *, motion=False):
     status = evidence["status"]
     assessments = list(dict.fromkeys((status, "insufficient_evidence")))
     checks = OPTIONS[status]
@@ -74,7 +74,18 @@ def request_for(evidence, source, hardware=None):
             "status", "votes", "suspected_sensor", "suspected_side", "next_check")}
     if hardware is not None:
         facts["live_snapshot"] = hardware
-    messages = [{"role": "system", "content": PROMPT}, {"role": "user", "content": json.dumps(facts, ensure_ascii=False)}]
+    prompt = PROMPT
+    if motion:
+        facts["motion_trial"] = motion_learning.advice_inputs()
+        schema["required"].append("strategy")
+        schema["properties"]["strategy"] = {"type": "string", "enum": list(motion_learning.METHODS)}
+        prompt = (
+            "Advise the operator using the measured status and listed next checks. "
+            "For the simulated locked-wheel trial, choose one listed first strategy for the target. "
+            "Consider the target location, tolerance, and what each strategy does. Return assessment, "
+            "next_check and strategy as JSON. Only advise. Issue no motion commands."
+        )
+    messages = [{"role": "system", "content": prompt}, {"role": "user", "content": json.dumps(facts, ensure_ascii=False)}]
     return messages, schema
 
 
@@ -287,7 +298,7 @@ class Demo:
                 report["mission"] = mission
             elif case in joint_replay.CASES:
                 self.stage("Computing optical flow and sensor votes")
-                evidence, report["joint"] = joint_replay.replay(case, self.store.path)
+                evidence, report["joint"] = joint_replay.replay(case)
                 label, source, context, feasible = joint_replay.CASES[case], joint_replay.SOURCE, None, ()
             elif case == "live":
                 evidence, hardware = live_snapshot(self.preview, selected_frame[1] if selected_frame else None)
@@ -316,7 +327,7 @@ class Demo:
                               "assessment": {"type": "string", "enum": [status]},
                               "next_check": {"type": "string", "enum": actions}}}
             else:
-                messages, schema = request_for(evidence, source, report.get("hardware"))
+                messages, schema = request_for(evidence, source, report.get("hardware"), motion=case == "k3_motion")
                 actions = schema["properties"]["next_check"]["enum"]
             instructions = search_mission.CHECKS if is_search else CHECKS
             report["request"] = {"messages": messages, "schema": schema}
@@ -337,6 +348,12 @@ class Demo:
                     model.update(status="unavailable", error=str(exc)[:220])
             model["elapsed_s"] = round(time.monotonic() - infer_start, 2)
             self.stage(f"Evidence {evidence['status']} · inference {model['status']}")
+            if case == "k3_motion":
+                first = decision.get("strategy")
+                choice = (first, model["name"]) if first else None
+                self.stage("Comparing first strategies on the same simulated target")
+                result = motion_learning.experiment(self.store.path, model_choice=choice)
+                report["joint"]["motion"] = motion_learning.compact(result)
             with self.lock:
                 events = list(self.active["events"]) if self.active else []
             report.update(status="complete", model=model, decision=decision, events=events,

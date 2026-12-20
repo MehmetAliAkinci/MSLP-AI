@@ -44,3 +44,32 @@ class JointReplayTests(unittest.TestCase):
                 self.assertEqual(motion["episodes"], 2)
                 self.assertEqual(motion["A2"]["warm"]["attempts"], 1)
                 self.assertEqual(motion["A2"]["cold"]["attempts"], 2)
+
+    def test_qwen_strategy_is_frozen_before_outcomes_and_does_not_train(self):
+        with TemporaryDirectory() as folder:
+            store = Store(Path(folder) / "wheel.db")
+
+            def infer(messages, schema, _stage):
+                facts = json.loads(messages[1]["content"])
+                self.assertEqual(set(facts["motion_trial"]), {"observation", "goal_m", "tolerance_m", "strategies"})
+                self.assertIn("strategy", schema["required"])
+                return "test-Qwen", {"assessment": "unexpected_turn", "next_check": "verify_encoder",
+                                     "strategy": "reestimate"}
+
+            demo = Demo(store, infer=infer)
+            demo.run("k3_motion")
+            result = store.recent()[0]
+            self.assertEqual(result["model"]["status"], "accepted")
+            motion = result["joint"]["motion"]
+            self.assertEqual(motion["A2"]["model"]["first"], "reestimate")
+            self.assertEqual(motion["episodes"], 2)
+            demo.run("k3_motion", use_model=False)
+            replay = store.recent()[0]["joint"]["motion"]
+            self.assertNotIn("model", replay["A2"])
+            self.assertEqual(replay["recalled"], motion["recalled"])
+            demo.infer = lambda *_: ("test-Qwen", {"assessment": "unexpected_turn",
+                                                   "next_check": "verify_encoder", "strategy": "drive"})
+            demo.run("k3_motion")
+            rejected = store.recent()[0]
+            self.assertEqual(rejected["model"]["status"], "rejected")
+            self.assertNotIn("model", rejected["joint"]["motion"]["A2"])
