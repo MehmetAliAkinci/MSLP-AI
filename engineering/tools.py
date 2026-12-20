@@ -3,7 +3,7 @@ import json
 import statistics
 import time
 
-from . import datasets, experiments as ex, solutions as sol
+from . import datasets, experiments as ex, filters, solutions as sol
 from .registry import COMPUTE, READ_DEVICE, Registry, Tool, Wait
 
 QUANTITY = {"quantity": tuple(datasets.QUANTITIES)}
@@ -44,10 +44,19 @@ def recall(ctx, quantity):
     """Earlier results first, so finished work is not repeated and known failures are not proposed again."""
     data = ctx.dataset(quantity)
     found = ctx.store.recall(quantity, data.profile)
-    usable = [f for f in found if f["applies"]]
+    horizon = ctx.goal["constraints"]["horizon_s"]
+    scores = ctx.store.preferences(quantity, data.profile, data.source, horizon,
+                                   data.rows[0].t) if data.rows and data.profile else {}
+    ranked = sorted(scores, key=lambda name: (-scores[name]["score"], name))
+    usable = [name for name in ranked if scores[name]["verdict"] == "IMPROVED" and scores[name]["score"] > .5]
+    other_hardware = sum(not f["applies"] for f in found)
+    # Old findings without a test period remain visible but cannot seed a decision.
+    for f in found:
+        f["applies"] = (f["applies"] and f["conditions"].get("source") == data.source
+                        and f["conditions"].get("horizon_s") == horizon)
     return {"findings": [{k: f[k] for k in ("id", "kind", "statement", "validated", "applies")} for f in found[:8]],
-            "known_good": [f["evidence"]["solution"] for f in usable if f["kind"] == "solution" and "solution" in f["evidence"]][:3],
-            "other_hardware": sum(not f["applies"] for f in found)}
+            "known_good": usable[:3], "preferences": scores,
+            "other_hardware": other_hardware}
 
 
 def inspect(ctx, quantity):
@@ -109,16 +118,41 @@ def proposal_messages(quantity, facts, board, horizon_s):
              "\nPropose 6 different untested solutions that could have a lower error. Give a short reason for each."}]
 
 
+def _filter_hint(ctx, facts):
+    # Small models select a bounded additional candidate, never a verdict.
+    options = {"stable": "kalman(0.003, history)", "drift": "kalman(0.3, history)",
+               "variable_noise": "adaptive_kalman(0.03, history)"}
+    schema = {"type": "object", "required": ["hint"], "additionalProperties": False,
+              "properties": {"hint": {"type": "string", "enum": list(options)}}}
+    messages = [{"role": "system", "content": "Choose stable for little drift, drift for sustained change, "
+                 "or variable_noise for uneven window scatter. Return only the JSON hint."},
+                {"role": "user", "content": json.dumps(facts)}]
+    reply, name, location, why = ctx.router.ask("filter_hint", messages, schema, 32, ctx.goal["id"])
+    hint = reply.get("hint") if reply else None
+    if not isinstance(hint, str) or hint not in options:
+        return None, name, location, why
+    return {"solutions": [{"solution": options[hint], "why": hint}]}, name, location, why
+
+
 def develop(ctx, quantity):
     data, horizon = ctx.dataset(quantity), ctx.goal["constraints"]["horizon_s"]
     facts, source = ctx.evidence("noise:" + quantity), {}
 
     def propose(board):
-        reply, name, location, why = ctx.router.ask("propose", proposal_messages(quantity, facts, board, horizon), PROPOSALS, 700, ctx.goal["id"])
+        # Full-session noise evidence can contain withheld statistics. Recompute
+        # the model input from development rows only, including for the Pi hint.
+        end = ex.split(data.rows, horizon, used)["development"][-1] + 1
+        rows = data.rows[:end]
+        summary = datasets.characterize(datasets.Dataset(quantity, data.source, data.label, data.profile, rows))
+        summary["scatter_range"] = [min(r.s for r in rows), max(r.s for r in rows)]
+        if ctx.router.choose("propose")[0] is None:
+            reply, name, location, why = _filter_hint(ctx, summary)
+        else:
+            reply, name, location, why = ctx.router.ask("propose", proposal_messages(quantity, summary, board, horizon), PROPOSALS, 700, ctx.goal["id"])
         items = reply.get("solutions") if reply else None
         items = [i for i in items if isinstance(i, dict)][:8] if isinstance(items, list) else []
         source.update(name=name, location=location, reason=why, proposals=len(items))
-        return [{"solution": i.get("solution"), "why": i.get("why", ""), "origin": "model"} for i in items]
+        return filters.candidates() + [{"solution": i.get("solution"), "why": i.get("why", ""), "origin": "model"} for i in items]
     used = ctx.store.final_used_until(quantity, data.label)
     try:
         out = ex.develop(data.rows, horizon, ctx.goal["budget"]["solutions"], 1 + ctx.goal["budget"]["used"], propose, ctx.evaluator(),
@@ -129,9 +163,9 @@ def develop(ctx, quantity):
     out["profile"], out["source"], out["label"] = data.profile, data.source, data.label
     table = out["table"]
     best = lambda test: min((r["development_rms"] for r in table if r["development_rms"] is not None and test(r["solution"])), default=None)
-    tests = {"temperature": lambda s: "temp_adjust" in s, "drift": lambda s: any(k in s for k in ("ema", "last", "recent")),
+    tests = {"temperature": lambda s: "temp_adjust" in s, "drift": lambda s: any(k in s for k in ("ema", "last", "recent", "kalman")),
              "outliers": lambda s: any(k in s for k in ("median", "huber", "trimmed", "inlier", "quiet", "weighted")),
-             "constant": lambda s: not any(k in s for k in ("ema", "last", "recent", "temp_adjust"))}
+             "constant": lambda s: not any(k in s for k in ("ema", "last", "recent", "temp_adjust", "kalman"))}
     out["hypotheses"] = []
     for h in facts.get("hypotheses", []):
         with_, without = best(tests[h["id"]]), best(lambda s, t=tests[h["id"]]: not t(s) and s != "zero")
@@ -145,7 +179,7 @@ def validate(ctx, quantity):
     """One test of the frozen solution on withheld, later rows. The period is then marked as used."""
     solution = ctx.evidence("solution:" + quantity)
     data = ctx.dataset(quantity)
-    if data.profile != solution["profile"] or data.label != solution["label"]:
+    if data.profile != solution["profile"] or data.label != solution["label"] or data.source != solution["source"]:
         raise ValueError("The sensor configuration or data source changed after development")
     after = max(solution["developed_until"], ctx.store.final_used_until(quantity, data.label) or 0)  # a later recheck needs later data
     try:

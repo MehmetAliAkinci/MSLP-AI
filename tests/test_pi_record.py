@@ -60,6 +60,48 @@ class Record(unittest.TestCase):
         self.assertEqual(reads[0], 60)
         self.assertLess(len(reads), 12)
 
+    def test_manifest_written_and_start_temperature_follows_first_recorded_window(self):
+        c = Clock()
+        w = Clock()
+        window = r.capture(Bus(), 2.5, clock=w, pause=w.sleep)
+        replies = iter([{"status": "IO_ERROR"}, window, window])
+        with tempfile.TemporaryDirectory() as d:
+            path = r.record(Path(d), 100 / 3600, Path(d), read=lambda _: dict(next(replies, {"status": "IO_ERROR"})), clock=c, sleep=c.sleep,
+                            busy=lambda: False, cycle_id="pilot-1", phase="A1", mount="x forward, z up", imu_id="board-1")
+            rows = [json.loads(x) for x in path.read_text().splitlines()]
+            m = r.manifest(path)
+        head = rows[0]
+        self.assertLessEqual(set(r.MANIFEST), set(head))
+        self.assertEqual((head["source"], head["schema_version"], head["horizon_s"], head["stationarity_checked"]), ("SYNTHETIC", 2, 600, False))
+        self.assertTrue(head["stationarity"].startswith("ASSUMED"))
+        self.assertIsNone(head["start_temp_c"])
+        self.assertRegex(head["session_id"], r"^\d{8}T\d{6}Z-[0-9a-f]{6}$")
+        self.assertEqual([x["kind"] for x in rows[:5]], ["header", "window", "window", "start", "window"])
+        self.assertEqual(rows[3]["session_id"], head["session_id"])
+        self.assertEqual({k: m[k] for k in ("cycle_id", "phase", "mount", "imu_id", "source")},
+                         {"cycle_id": "pilot-1", "phase": "A1", "mount": "x forward, z up", "imu_id": "board-1", "source": "SYNTHETIC"})
+        self.assertAlmostEqual(m["start_temp_c"], 31, 1)
+        with self.assertRaises(ValueError), tempfile.TemporaryDirectory() as d:
+            r.record(Path(d), .1, Path(d), read=lambda _: {}, phase="C")
+
+    def test_start_temperature_stays_none_without_a_recorded_window(self):
+        c = Clock()
+        with tempfile.TemporaryDirectory() as d:
+            path = r.record(Path(d), .1, Path(d), read=lambda _: {"status": "IO_ERROR"}, clock=c, sleep=c.sleep, busy=lambda: False)
+            m = r.manifest(path)
+        self.assertIsNone(m["start_temp_c"])
+        self.assertEqual((m["schema_version"], m["cycle_id"], m["phase"]), (2, None, None))
+        self.assertIsNone(r.mean_temp_c({"status": "RECORDED", "n": 0, "raw": ""}))
+
+    def test_older_header_is_still_read(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "imu-20260101T000000Z.jsonl"
+            path.write_text(json.dumps({"kind": "header", "source": "REAL_SENSOR", "sensor": "MPU6500", "stationarity": "ASSUMED"}) + "\n{cut off",
+                            encoding="ascii")
+            m = r.manifest(path)
+        self.assertEqual((m["schema_version"], m["source"]), (1, "REAL_SENSOR"))
+        self.assertTrue(all(m[k] is None for k in r.MANIFEST if k not in ("schema_version", "source")))
+
     def test_lock_table_is_only_read(self):
         with tempfile.TemporaryDirectory() as d:
             self.assertFalse(r.locked(Path(d) / "missing"))

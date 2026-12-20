@@ -12,6 +12,8 @@ import re
 import statistics
 from dataclasses import dataclass
 
+from . import filters
+
 MAX_NODES, MAX_TEXT, MAX_HISTORY = 12, 300, 720
 S, V = "series", "value"
 
@@ -129,6 +131,8 @@ OPS = {
     "huber": (V, (.5, 4, False), (S,), _huber, "Huber estimate with tuning k"),
     "weighted": (V, None, (S,), _weighted, "inverse variance weighted mean"),
     "ema": (V, (30, 86400, False), (S,), _ema, "exponential average with time constant in s"),
+    "kalman": (V, (.0001, 100, False), (S,), filters.kalman, "random walk, Q per 20 s / initial R, fixed measurement noise"),
+    "adaptive_kalman": (V, (.0001, 100, False), (S,), filters.adaptive_kalman, "random walk, same ratio, R from each window's scatter and count"),
     "blend": (V, (.05, .95, False), (V, V), _blend, "w * first + (1 - w) * second"),
 }
 TOKEN = re.compile(r"\s*([a-z_]+|[0-9]+(?:\.[0-9]+)?|[(),])")

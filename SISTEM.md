@@ -352,7 +352,7 @@ Qwen ihtiyaç üzerine çağrılır. Her örnek için model çalıştırılmaz. 
 | Belirsiz soru veya mühendislik konusu | İzinli etiketler arasından model seçimi |
 | Arıza hipotezi ve test önerisi | Uygun modda Qwen önerisi, Python kontrolü |
 | Tabela ve ağ adı yorumu | Sözcük kuralları ve gerekirse model. Kanıt birleştirme Python'dadır. |
-| Yeni kestirici adayı | Hazır yöntemler, varyasyon araması ve uygunsa PC modeli |
+| Yeni kestirici adayı | Hazır yöntemler, parametre taraması, varyasyon araması ve uygunsa PC modeli. PC önericisi uygun değilse Pi modeli sınırlı bir filtre adayı önerebilir. |
 | Sayısal sonuç, başarı kararı, öneri ve rapor | Ölçüm ve Python hesapları |
 
 Fiziksel ajanın belgelenmiş çalışma düzeni llama.cpp üzerinde Qwen3-1.7B Q4_K_M, 1.024 token bağlam, tek istek yuvası ve varsayılan üç iş parçacığıdır. Kısa niyet yanıtı en fazla sekiz tokendir. Komut önbelleği `~/physical_ai/prompt_cache` altındadır. Model veya talimat değişirse ilk çağrı uzayabilir. [Ajan mimarisi](docs/AGENT_ARCHITECTURE.md)
@@ -394,18 +394,21 @@ Pi sensör, planlama, kayıt ve nihai karardan sorumludur. PC'deki yardımcıya 
 7. **Bağımsız son kontrolü yap.** Seçilen tek formül, başlangıç yöntemiyle aynı saklı dönem üzerinde bir kez karşılaştırılır. Tahmin anına örneğin 600 saniyeden yakın ölçümler geçmişe alınmaz. Kullanılan dönem kaydedilir.
 8. **Karar ver.** Hata oranı aday RMS değerinin mevcut RMS değerine bölümüdür. Komşu hataların bağımlılığını gözetmek için eşleştirilmiş blok bootstrap ile %95 aralık hesaplanır. `recheck objective <n>` aynı formülü yeni dönemde ayar yapmadan sınar.
 
-### 14 izinli işlem
+### 16 izinli işlem
 
 | Grup | İşlemler | Anlamı |
 |---|---|---|
-| Geçmiş seçimi | `last`, `recent` | Son N pencere veya yakın zaman |
+| Geçmiş seçimi | `history`, `last`, `recent` | Kullanılabilir geçmiş, son N pencere veya yakın zaman |
 | Filtreleme | `inlier`, `quiet` | Aykırı değerleri eleme veya düşük gürültülü pencere seçme |
 | Sıcaklık | `temp_adjust` | Sıcaklığa bağlı değişimi hesaba katma |
 | Merkez tahmini | `mean`, `median`, `trimmed`, `huber` | Ortalama, medyan, kırpılmış ortalama, dayanıklı kestirim |
 | Ağırlıklandırma | `weighted`, `ema` | Ağırlıklı veya üstel hareketli ortalama |
+| Kalman kestirimi | `kalman`, `adaptive_kalman` | Sabit veya her pencerede yeniden hesaplanan ölçüm gürültüsü |
 | Kontrol ve birleşim | `zero`, `blend` | Sıfır referansı veya iki tahminin karışımı |
 
 Örneğin `blend(0.5, mean(last(20, history)), ema(900, history))` son 20 pencerenin ortalamasını üstel tahminle eşit ağırlıkta birleştirir. Bu bir örnek ifadedir. [Ayrıştırıcı](engineering/solutions.py) türleri, parametre sınırlarını ve en fazla 12 işlem koşulunu kontrol eder. Serbest Python kodu çalıştırılmaz.
+
+Durağan jiroskop sapması veya ivmeölçer referansı için `develop_solution` iki Kalman yöntemini beşer gürültü oranıyla mevcut aday bütçesinde karşılaştırır. Örneğin `adaptive_kalman(0.1, history)` için 20 saniyelik süreç varyansı, ilk pencerenin tahmini ölçüm varyansının onda biridir. [Filtreler](engineering/filters.py) her eksenin ortalamasını kestirir. Bu deney hareketli aracın konumunu hesaplamaz. Seçilen yöntem ve puanlar deney tablosundadır.
 
 | Deney kararı | Ölçüt | Yorum |
 |---|---|---|

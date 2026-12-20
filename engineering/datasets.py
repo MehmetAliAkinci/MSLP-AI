@@ -58,9 +58,10 @@ class Dataset:
 
 
 def from_recordings(folder, quantity):
-    """Recorder files with the newest configuration and pose. Rows before a move have another rest reference."""
+    """Recorder files, or one file, with the newest configuration and pose. Rows before a move have another rest reference."""
     spec, windows, rejected, config, source = QUANTITIES[quantity], [], Counter(), None, "UNKNOWN"
-    for path in sorted(Path(folder).glob("imu-*.jsonl")):
+    folder = Path(folder)
+    for path in [folder] if folder.is_file() else sorted(folder.glob("imu-*.jsonl")):
         with path.open(encoding="ascii", errors="replace") as lines:
             for line in lines:
                 try:

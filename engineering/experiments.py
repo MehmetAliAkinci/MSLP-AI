@@ -40,6 +40,19 @@ def history(rows, i, horizon_s, limit=sol.MAX_HISTORY):
     return rows[max(0, end - limit):end]
 
 
+def partition(rows, horizon_s, used_until=None):
+    """Start of the final part and the targets in each part, without the sufficiency checks of split().
+    A target has at least MIN_HISTORY rows horizon_s older than itself."""
+    n = len(rows)
+    cut = int(n * .75)
+    if used_until is not None:
+        cut = max(cut, next((i for i, r in enumerate(rows) if r.t > used_until), n))
+    ready = [i for i in range(n) if len(history(rows, i, horizon_s, MIN_HISTORY)) >= MIN_HISTORY]
+    dev_end = int(cut * 2 / 3)
+    return cut, {"development": [i for i in ready if i < dev_end], "selection": [i for i in ready if dev_end <= i < cut],
+                 "final": [i for i in ready if i >= cut]}
+
+
 def split(rows, horizon_s, used_until=None):
     """Targets to predict in each part. The final part never covers a period already used for a final test."""
     n = len(rows)
@@ -47,15 +60,9 @@ def split(rows, horizon_s, used_until=None):
         raise Insufficient("Row times are not increasing")
     if n < MIN_TOTAL:
         raise Insufficient(f"{n} usable windows, at least {MIN_TOTAL} needed")
-    cut = int(n * .75)
-    if used_until is not None:
-        cut = max(cut, next((i for i, r in enumerate(rows) if r.t > used_until), n))
+    cut, parts = partition(rows, horizon_s, used_until)
     if n - cut < MIN_FINAL:
         raise Insufficient(f"{n - cut} untouched windows for a final test, at least {MIN_FINAL} needed")
-    ready = [i for i in range(n) if len(history(rows, i, horizon_s, MIN_HISTORY)) >= MIN_HISTORY]
-    dev_end = int(cut * 2 / 3)
-    parts = {"development": [i for i in ready if i < dev_end], "selection": [i for i in ready if dev_end <= i < cut],
-             "final": [i for i in ready if i >= cut]}
     counts = {k: len(v) for k, v in parts.items()}
     if counts["development"] < MIN_FINAL or counts["selection"] < MIN_FINAL // 2 or counts["final"] < MIN_FINAL:
         raise Insufficient(f"With a {horizon_s:.0f} s prediction gap only {counts} targets remain")

@@ -23,10 +23,49 @@ input{background:none;border:none;flex:1;min-width:135px;padding:6px}#send{backg
 #record{background:linear-gradient(115deg,#153037,#101c25 75%);padding:clamp(20px,4vw,54px)}#record h1{margin:14px 0}.result{font-size:clamp(38px,6vw,74px);letter-spacing:-2px;color:var(--a);font-weight:650;line-height:1.15}.chart{margin:28px 0 20px}.track{height:14px;border-radius:4px;background:#253944;margin:8px 0 18px;overflow:hidden}.track i{display:block;height:100%;background:#8ba6b6}.track i.best{background:var(--a)}
 #record .row b{margin-left:auto}#record p{margin-top:14px;max-width:740px}footer{margin-top:20px}#note{min-height:20px;color:#ffc987;font-size:13px}details{margin:10px 0}summary{cursor:pointer;color:var(--a)}.accent{color:var(--a)}
 @media(max-width:900px){.grid{grid-template-columns:1fr}main{padding:0 14px 28px}.panel{padding:16px}nav button{padding:7px 9px}header{gap:8px}header small{display:none}.metric b{font-size:17px}}
+
+#show .intro{margin:0 0 20px;gap:14px}#show h1{font-size:clamp(24px,2.6vw,36px);margin:6px 0}#show .intro p{font-size:15px}
+#runLearn,#playArc{font-weight:600}#runLearn,#playArc.primary{color:#0a2726;background:var(--a)}
+.stageGrid,.stepRow{display:grid;gap:16px;grid-template-columns:1fr 1.04fr}
+.arena{background:linear-gradient(145deg,#122832,#0e1a24);display:flex;flex-direction:column;justify-content:space-between}
+#pathPlot{width:100%;max-height:328px;margin:16px 0;background:#0b171f;border-radius:10px}.legend{font-size:13px}
+#takeaway{font-weight:600;color:var(--a);font-size:clamp(23px,2vw,32px);line-height:1.2;letter-spacing:-.7px;margin:13px 0 16px}
+.compare{display:flex;flex-direction:column}.arm{display:grid;grid-template-columns:1.25fr 1fr .85fr;align-items:center;padding:9px 0;border-top:1px solid var(--line);gap:7px;font-variant-numeric:tabular-nums}.arm small{display:block;font-size:12px}.arm>div:last-child{text-align:right}.arm b{font-weight:600}.modelBox{margin-top:auto;padding:13px 15px;background:#142d33;border-radius:9px}.modelBox p{font-weight:600}
+.stepRow{grid-template-columns:repeat(3,1fr);margin:16px 0}.stepRow article{padding:16px 19px}.stepRow h3{margin:6px 0;font-size:17px}.more{padding:13px 18px;color:#afc4cd;font-size:14px}.more p{margin-top:10px}summary{cursor:pointer}
+@media(max-width:820px){.stageGrid,.stepRow{grid-template-columns:1fr}#show .intro .push{margin-left:0}.arm{font-size:13px}.legend{gap:7px}#pathPlot{margin:8px 0}#show .panel{padding:14px}}
 </style></head><body><main>
 <header><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2 32 10V26L18 34 4 26V10Z M4 10 18 18 32 10 M18 18V34 M11 6 25 14V22"/><circle cx="25" cy="23" r="2" fill="currentColor"/></svg><strong>MSLP</strong><small>Engineering workspace</small><span class="push off" id="link" role="status">Connecting</span><a href="/classic" id="classic">Full dashboard ↗</a></header>
-<nav aria-label="Workspace"><button data-tab="assistant">Assistant</button><button data-tab="work">Objectives</button><button data-tab="history">Experiments</button><button data-tab="memory">Memory</button><button data-tab="record">Recorded trial</button></nav>
+<nav aria-label="Workspace"><button data-tab="show">Motion demo</button><button data-tab="assistant">Assistant</button><button data-tab="work">Objectives</button><button data-tab="history">Experiments</button><button data-tab="memory">Memory</button><button data-tab="record">Recorded trial</button></nav>
 <div id="note" role="status"></div>
+<section id="show" hidden>
+<div class="row intro"><div><span class="tag">Synthetic experiment &nbsp; / &nbsp; One UWB anchor</span>
+<h1>Can the robot remember a successful turn?</h1>
+<p class="muted">The left wheel locks again. A new target tests which strategy the robot tries first.</p></div>
+<div class="push row"><button id="playArc">Replay path</button><button data-cmd="motion learning" id="runLearn">Run with model</button></div></div>
+<div class="stageGrid">
+<section class="panel arena"><div class="row"><h2>A2 · Return to the left wheel fault</h2><small class="push">Top view · cm</small></div>
+<svg viewBox="0 0 480 310" role="img" aria-label="Simulated path around a locked wheel toward the target" id="pathPlot">
+<defs><pattern id="mesh" width="23" height="23" patternUnits="userSpaceOnUse" x="96" y="65"><path d="M23 0H0V23" stroke="#29414c" stroke-width="1" fill="none"/></pattern></defs>
+<rect width="480" height="310" fill="url(#mesh)" rx="10"/>
+<g stroke="#668290" stroke-dasharray="4 5" fill="none"><path d="M96 249V65H280"/><path d="M96 249A184 184 0 0 0 280 65"/></g>
+<g font-size="13" fill="#b0c3d1"><text x="23" y="44">Locked wheel</text><text x="25" y="151">20 cm</text><text x="76" y="279">Start</text>
+<text x="313" y="40">Target</text><text x="313" y="59">±2.5 cm</text><text x="228" y="240" fill="#ffc987">Fixed stop</text></g>
+<circle cx="96" cy="65" r="7" fill="#0c171e" stroke="#bac8d3" stroke-width="3"/>
+<circle cx="96" cy="249" r="5" fill="#e9f4ff"/>
+<g id="goalRing"><circle r="23" fill="#6be4c523" stroke="#6be4c5" stroke-dasharray="3 3"/><circle r="4" fill="#6be4c5"/></g>
+<path id="warmArc" stroke="#6be4c5" stroke-linecap="round" stroke-width="5" fill="none" pathLength="1"/>
+<circle id="fixedStop" r="6" fill="#ffc987" stroke="#0c171e" stroke-width="2"/>
+<g id="botMark"><rect x="-14" y="-10" width="28" height="20" rx="5" fill="#e4fff9" stroke="#0a2826" stroke-width="2"/><path d="M-3 -5L6 0 -3 5" fill="none" stroke="#0c4242" stroke-width="3"/></g>
+</svg>
+<div class="row legend"><span class="accent">● With memory</span><span class="warn">● Fixed arc</span><small class="push">Motion is simulated</small></div>
+</section>
+<section class="panel compare"><div class="row"><h2>Attempts to reach the target</h2><span class="tag push" id="showSource"></span></div>
+<div id="takeaway"></div><div id="armList"></div>
+<div class="modelBox"><span class="tag" id="qtag">Model</span><p id="qchoice"></p><small id="qnote"></small></div>
+</section></div>
+<div id="phases" class="stepRow"></div>
+<details class="panel more"><summary>Control cases and limits</summary><p id="controlText"></p><p>One simulated range corrects a position estimate initialized at a known pose. It cannot determine XY alone. Candidate attempts reset to the same starting point. No hardware was moved.</p></details>
+</section>
 <div id="assistant" class="grid">
 <section class="panel" id="talk"><div class="row"><h2>Engineering assistant</h2><small class="push">Session chat</small></div>
 <div id="thread" aria-live="polite"><div id="empty">
@@ -50,6 +89,7 @@ input{background:none;border:none;flex:1;min-width:135px;padding:6px}#send{backg
 <p>Across 26 separate one-minute records, mean integrated angular error fell from 0.8711° to 0.6189°.</p>
 <p class="muted">Source: Objective 4 report, 19 Dec 23:53 – 20 Dec 06:16 UTC. A bounded search generated the selected candidate. No calibration was applied. Motion and XY positioning accuracy were not tested.</p></section>
 <footer>MSLP · Sensor observations expire. Recorded results remain available for review.</footer>
+<script type="application/json" id="motionSnapshot">{"source": "SYNTHETIC", "episodes": 2, "angles": {"fixed": 0.47, "cold": 1.5979999999999999, "warm": 1.5979999999999999, "model": 1.5979999999999999}, "A1": {"short_arc": 0.4307398, "target_arc": 0.6, "reestimate": 0.5}, "B": {"short_arc": 0.6, "target_arc": 0.5, "reestimate": 0.5}, "recalled": {"short_arc": 0.4307398, "target_arc": 0.6, "reestimate": 0.5}, "model_hint": "short_arc", "provider": "qwen3:4b", "goal": [0.19833296209049373, 0.22576889885910495], "A2": {"fixed": {"first": "short_arc", "attempts": 1, "reached": false, "distance_m": 0.230783}, "cold": {"first": "short_arc", "attempts": 2, "reached": true, "distance_m": 0.020391}, "warm": {"first": "target_arc", "attempts": 1, "reached": true, "distance_m": 0.020391}, "model": {"first": "short_arc", "attempts": 2, "reached": true, "distance_m": 0.020391}}, "short_target": {"fixed": {"first": "short_arc", "attempts": 1, "reached": true, "distance_m": 0.006}, "cold": {"first": "short_arc", "attempts": 1, "reached": true, "distance_m": 0.006}, "warm": {"first": "target_arc", "attempts": 1, "reached": true, "distance_m": 0.006}}, "unreachable": "unreachable", "normal_alert": false}</script>
 <script>
 "use strict";
 const $=id=>document.getElementById(id),all=s=>document.querySelectorAll(s),offline=location.protocol==="file:";
@@ -60,7 +100,51 @@ function selectTab(name){
  all("[data-tab]").forEach(b=>{const on=b.dataset.tab===name;b.setAttribute("aria-pressed",String(on));$(b.dataset.tab).hidden=!on});
 }
 all("[data-tab]").forEach(b=>b.onclick=()=>selectTab(b.dataset.tab));
-selectTab(offline?"record":"assistant");
+const savedMotion=JSON.parse($("motionSnapshot").textContent);
+let motionFrame=0, lastMotion="", currentMotion=savedMotion;
+const strategyName={short_arc:"Short arc",target_arc:"Target arc",reestimate:"Re-estimate"};
+function drawArc(play){
+ cancelAnimationFrame(motionFrame);
+ const report=currentMotion, start=performance.now(),pos=a=>[96+184*Math.sin(a),249-184*(1-Math.cos(a))];
+ const [fx,fy]=pos(report.angles.fixed);
+ $("fixedStop").setAttribute("cx",fx);$("fixedStop").setAttribute("cy",fy);
+ $("goalRing").setAttribute("transform","translate("+(96+920*report.goal[0])+" "+(249-920*report.goal[1])+")");
+ function frame(t){
+  const f=play?Math.min(1,Math.max(0,(t-start)/1900)):1,a=f*report.angles.warm,[x,y]=pos(a);
+  $("warmArc").setAttribute("d","M96 249 A184 184 0 0 0 "+x+" "+y);
+  $("botMark").setAttribute("transform","translate("+x+" "+y+") rotate("+(-a*180/Math.PI)+")");
+  if(f<1)motionFrame=requestAnimationFrame(frame);
+ }
+ frame(start);
+}
+function present(report,recorded){
+ currentMotion=report;
+ const {cold,warm}=report.A2;
+ $("showSource").textContent=recorded?"Saved run":"Latest run";
+ $("takeaway").textContent=warm.reached&&cold.reached?"Attempts with memory: "+cold.attempts+" → "+warm.attempts:"Target comparison";
+ const entries=[];
+ for(const [id,title] of [["fixed","Fixed"],["cold","No memory"],["model","Model first"],["warm","With memory"]]){
+  const x=report.A2[id];if(!x)continue;
+  const row=node("div","","arm"), label=node("div"), status=node("div");
+  label.append(node("b",title,id==="warm"?"accent":""),node("small",strategyName[x.first]));
+  status.append(node("b",x.reached?"Reached":"Missed",x.reached?"accent":"warn"),node("small",(100*x.distance_m).toFixed(2)+" cm left"));
+  row.append(label,node("span",x.attempts+(x.attempts===1?" attempt":" attempts")),status);entries.push(row);
+ }
+ $("armList").replaceChildren(...entries);
+ $("qtag").textContent=report.model_hint?report.provider+" · "+(recorded?"Saved suggestion":"Model suggestion"):"Python fallback";
+ $("qchoice").textContent=report.model_hint?strategyName[report.model_hint]+" first · "+strategyName[warm.first]+" from memory":"No model suggestion available";
+ $("qnote").textContent="Python checks each strategy against the same 2.5 cm target radius.";
+ $("phases").replaceChildren(...[["A1","Left wheel locks",report.A1],["B","Right wheel locks",report.B],["A2","Left fault returns",report.recalled]].map(([id,title,scores])=>{
+  const b=node("article","","panel"),best=Object.keys(scores).sort((a,b)=>scores[b]-scores[a])[0];
+  b.append(node("span",id+" / "+(id==="A2"?"Recall":"Learning"),"tag"),node("h3",title),node("small",strategyName[best]+" · preference "+scores[best].toFixed(2)));
+  return b;
+ }));
+ $("controlText").textContent="Nearby target: "+report.short_target.cold.attempts+" attempt without memory, "+report.short_target.warm.attempts+" with memory. Distant target: "+report.unreachable+". Normal drive alert: "+(report.normal_alert?"yes":"none")+".";
+ drawArc(false);
+}
+$("playArc").onclick=()=>drawArc(true);
+present(savedMotion,true);
+selectTab("show");
 $("mode").onchange=()=>{
  const goal=$("mode").value==="objective";
  $("input").placeholder=goal?"Evaluate gyro bias held for 10 minutes":"Ask a hardware question…";
@@ -102,9 +186,13 @@ function list(id,rows,render){
  if(!rows.length)box.append(node("p","No records yet.","muted"));
 }
 function render(d){
+ if(d.motion_learning?.A2 && lastMotion!==JSON.stringify(d.motion_learning)){
+  lastMotion=JSON.stringify(d.motion_learning);present(d.motion_learning,false);drawArc(true);
+ }
  state=d;connected=true;const a=d.activity||{},c=d.core||{},sys=d.system||{};
  if(pending&&a.command_key&&a.command_key!==pending){pending=null;$("note").textContent=""}
  $("link").textContent="● Connected";$("link").className="";
+ $("runLearn").textContent=a.id?"Worker busy…":"Run with model";
  $("stage").textContent=d.missions?.paused?"Paused":a.stage||"Connecting to worker";
  $("elapsed").textContent=a.id?a.elapsed+" s elapsed":a.elapsed?"Last · "+a.elapsed+" s":"";
  $("provider").textContent=(c.pc?.paired?"Pi + PC paired":"Pi only")+" · "+(a.model_mib==null?"Local model unloaded":"Local model · "+a.model_mib+" MiB");
@@ -143,6 +231,6 @@ async function poll(){
  setTimeout(poll,state?.activity?.id?800:1500);
 }
 lock();
-if(offline){$("link").textContent="Offline · Recorded";$("classic").hidden=true;document.querySelector("nav").hidden=true}
+if(offline){$("link").textContent="Offline · Recorded";$("classic").hidden=true;all("[data-tab]").forEach(b=>b.hidden=!["record","show"].includes(b.dataset.tab));$("runLearn").hidden=true;$("playArc").className="primary"}
 else poll();
 </script></body></html>
