@@ -36,7 +36,7 @@ Open decisions are in section 18 of `MORNING_REPORT.md`.
 
 ## Notes
 
-- Run the Pi commands with `MALI_SSH_KEY` set to `~/.ssh/raptor_logger`.
+- Run the Pi commands with `MSLP_SSH_KEY` set to `~/.ssh/raptor_logger`.
 - Only one assistant session can run. The recorder gives way to it and resumes afterwards.
 - UWB anchors appear to be off. Do not retry without a reason.
 - Objective 1 on the Pi is paused on purpose, so that it does not use test data needed for the main experiment.

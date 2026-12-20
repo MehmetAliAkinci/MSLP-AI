@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Physical AI · Engineering workspace</title>
+<title>MSLP · Engineering workspace</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#091117;color:#ebf2f7;font:15px/1.5 system-ui,"Segoe UI",sans-serif;--muted:#a1b3c1;--line:#293b46;--a:#6be4c5}
 main{max-width:1420px;margin:auto;padding:0 4vw 36px}header,nav,.row,.line{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -24,7 +24,7 @@ input{background:none;border:none;flex:1;min-width:135px;padding:6px}#send{backg
 #record .row b{margin-left:auto}#record p{margin-top:14px;max-width:740px}footer{margin-top:20px}#note{min-height:20px;color:#ffc987;font-size:13px}details{margin:10px 0}summary{cursor:pointer;color:var(--a)}.accent{color:var(--a)}
 @media(max-width:900px){.grid{grid-template-columns:1fr}main{padding:0 14px 28px}.panel{padding:16px}nav button{padding:7px 9px}header{gap:8px}header small{display:none}.metric b{font-size:17px}}
 </style></head><body><main>
-<header><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2 32 10V26L18 34 4 26V10Z M4 10 18 18 32 10 M18 18V34 M11 6 25 14V22"/><circle cx="25" cy="23" r="2" fill="currentColor"/></svg><strong>Physical AI</strong><small>Engineering workspace</small><span class="push off" id="link" role="status">Connecting</span><a href="/classic" id="classic">Full dashboard ↗</a></header>
+<header><svg width="34" height="34" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 2 32 10V26L18 34 4 26V10Z M4 10 18 18 32 10 M18 18V34 M11 6 25 14V22"/><circle cx="25" cy="23" r="2" fill="currentColor"/></svg><strong>MSLP</strong><small>Engineering workspace</small><span class="push off" id="link" role="status">Connecting</span><a href="/classic" id="classic">Full dashboard ↗</a></header>
 <nav aria-label="Workspace"><button data-tab="assistant">Assistant</button><button data-tab="work">Objectives</button><button data-tab="history">Experiments</button><button data-tab="memory">Memory</button><button data-tab="record">Recorded trial</button></nav>
 <div id="note" role="status"></div>
 <div id="assistant" class="grid">
@@ -49,7 +49,7 @@ input{background:none;border:none;flex:1;min-width:135px;padding:6px}#send{backg
 <div class="line"><h2>How the estimate was built</h2></div><p>The search combined an exponential moving average with the mean of the last 20 windows, giving each equal weight. The reference was zero rotation under assumed rest.</p>
 <p>Across 26 separate one-minute records, mean integrated angular error fell from 0.8711° to 0.6189°.</p>
 <p class="muted">Source: Objective 4 report, 19 Dec 23:53 – 20 Dec 06:16 UTC. A bounded search generated the selected candidate. No calibration was applied. Motion and XY positioning accuracy were not tested.</p></section>
-<footer>Physical AI · Sensor observations expire. Recorded results remain available for review.</footer>
+<footer>MSLP · Sensor observations expire. Recorded results remain available for review.</footer>
 <script>
 "use strict";
 const $=id=>document.getElementById(id),all=s=>document.querySelectorAll(s),offline=location.protocol==="file:";
@@ -119,7 +119,7 @@ function render(d){
  const msgs=d.conversation||[],key=JSON.stringify(msgs);
  if(key!==previous){
  previous=key;$("empty").hidden=!!msgs.length;
- $("messages").replaceChildren(...msgs.map(m=>{const b=node("div","","message "+m.role);b.append(node("small",(m.role==="user"?"You":"Physical AI")+" · "+new Date(m.utc).toLocaleTimeString()),node(m.text.startsWith("#")?"pre":"div",m.text,"body"));return b}));
+ $("messages").replaceChildren(...msgs.map(m=>{const b=node("div","","message "+m.role);b.append(node("small",(m.role==="user"?"You":"MSLP")+" · "+new Date(m.utc).toLocaleTimeString()),node(m.text.startsWith("#")?"pre":"div",m.text,"body"));return b}));
  $("thread").scrollTop=$("thread").scrollHeight;
  }
  list("objectives",c.goals||[],g=>{

@@ -1,14 +1,14 @@
-# MALI | Neuroplasticity-inspired Physical AI
+# MSLP | Neuroplasticity-inspired Physical AI
 
-MALI is a local engineering assistant for Raspberry Pi 4. Its central research question is **can a device learn from earlier experiments, adapt when conditions change and recover a proven strategy when familiar conditions return?**
+MSLP is a local engineering assistant for Raspberry Pi 4. Its central research question is **can a device learn from earlier experiments, adapt when conditions change and recover a proven strategy when familiar conditions return?**
 
-Imagine an engineer working on sensor fusion. Each time the robot starts, MALI checks the IMU, recalls which bias estimator worked under similar conditions and tests that recommendation against fresh measurements. The engineer can inspect the evidence and decide whether to use it. This is the target workflow.
+Imagine an engineer working on sensor fusion. Each time the robot starts, MSLP checks the IMU, recalls which bias estimator worked under similar conditions and tests that recommendation against fresh measurements. The engineer can inspect the evidence and decide whether to use it. This is the target workflow.
 
 **[Project summary and measured results](docs/PROJECT_SUMMARY.md)** · [Demo guide](docs/DEMO_REHEARSAL.md) · [Engineering commands](docs/AGENT_CORE.md) · [Earlier PC experiments](docs/PC_REFERENCE.md)
 
 ## Main research direction
 
-We use neuroplasticity as inspiration for how MALI changes its decisions through experience. The first thing MALI will learn is **which estimation method to recommend under which conditions**. The learning state lives in a versioned record of experiments and outcomes. Qwen can propose candidates. Measured performance determines which recommendations gain or lose support. This design requires no retraining of Qwen.
+We use neuroplasticity as inspiration for how MSLP changes its decisions through experience. The first thing MSLP will learn is **which estimation method to recommend under which conditions**. The learning state lives in a versioned record of experiments and outcomes. Qwen can propose candidates. Measured performance determines which recommendations gain or lose support. This design requires no retraining of Qwen.
 
 | Mechanism | Proposed behavior |
 | --- | --- |
@@ -47,7 +47,7 @@ The first milestone is a reproducible comparison showing whether remembered expe
 Run from the repository root on the configured Windows workstation. Keep RAPTOR idle during sensor access. The launcher checks the configured Pi host and user.
 
 ```powershell
-$env:MALI_SSH_KEY = "$HOME\.ssh\raptor_logger"
+$env:MSLP_SSH_KEY = "$HOME\.ssh\raptor_logger"
 python pi4.py --assistant
 ```
 
@@ -60,7 +60,7 @@ Open [the local dashboard](http://127.0.0.1:8765/) once the Pi reports it is rea
 | `pi4.py`, `pi_setup.py` | Windows launcher, Pi deployment and model setup |
 | [rpi/](rpi/) | Sensor readers, assistant, dashboard server and Pi diagnostics |
 | [engineering/](engineering/) | Objectives, datasets, candidate evaluation, reports and storage |
-| [mali_core/](mali_core/) | Device discovery, replay and diagnostic utilities |
+| [mslp_core/](mslp_core/) | Device discovery, replay and diagnostic utilities |
 | `console.html`, `pc_compute.py` | Dashboard and optional PC compute worker |
 | [tests/](tests/) | Automated tests and evaluation fixtures |
 | [deploy/](deploy/) | Optional systemd user service |

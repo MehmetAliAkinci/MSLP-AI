@@ -10,22 +10,23 @@ import time
 import threading
 import urllib.request
 from pathlib import Path
-from rpi.pi_agent import HTTP, URL, benchmark, metrics, select, answer
+from rpi.pi_agent import HTTP, MODEL_ALIAS, URL, benchmark, metrics, select, answer
 
 ROOT = Path(__file__).resolve().parent
-CACHE = Path.home() / 'mali-pi' / 'runtime'
+CACHE = Path.home() / 'mslp-pi' / 'runtime'
+LEGACY_CACHE = Path.home() / 'mali-pi' / 'runtime'
 MODEL = "Qwen3-0.6B-Q4_K_M.gguf"
 SHA = "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
 SOURCE = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/"+MODEL
 CHECK = "grep -q 'Raspberry Pi 3 Model B' /proc/device-tree/model && test $(uname -m) = aarch64 && python3 -c 'import sys;sys.exit(sys.maxsize<2**32)'"
-FILES = ["pi_setup.py","rpi/__init__.py","rpi/pi_agent.py","mali_core/__init__.py","mali_core/replay.py",
-         "mali_core/diagnosis.py","mali_core/report.py"]
+FILES = ["pi_setup.py","rpi/__init__.py","rpi/pi_agent.py","mslp_core/__init__.py","mslp_core/replay.py",
+         "mslp_core/diagnosis.py","mslp_core/report.py"]
 
 
 def deploy(host):
     ssh = ["ssh","-o","BatchMode=yes","-o","StrictHostKeyChecking=yes","-o","ConnectTimeout=6",host]
     subprocess.run(ssh+[CHECK+" && free -m && df -h ~"],check=True)
-    code = "set -e; umask 077; mkdir -p ~/mali-pi; cd ~/mali-pi; d=$(mktemp -d run.XXXXXXXX); echo $d; cd $d; tar xf -; python3 -u pi_setup.py --local"
+    code = "set -e; umask 077; mkdir -p ~/mslp-pi; cd ~/mslp-pi; d=$(mktemp -d run.XXXXXXXX); echo $d; cd $d; tar xf -; python3 -u pi_setup.py --local"
     archive = subprocess.check_output(["tar","-cf","-",*FILES],cwd=ROOT)
     subprocess.run(ssh+[code],input=archive,check=True)
 
@@ -41,14 +42,15 @@ def digest(path, check=None):
 
 
 def install():
-    CACHE.mkdir(exist_ok=True)
-    model = CACHE/MODEL
-    exe = CACHE/"llama.cpp/build/bin/llama-server"
+    cache = LEGACY_CACHE if not CACHE.exists() and LEGACY_CACHE.is_dir() else CACHE
+    cache.mkdir(parents=True, exist_ok=True)
+    model = cache/MODEL
+    exe = cache/"llama.cpp/build/bin/llama-server"
     if not exe.exists():
         missing = [x for x in ("git","cmake","c++","make") if not shutil.which(x)]
         if missing:
             raise SystemExit("Missing build tools: "+", ".join(missing))
-        if shutil.disk_usage(CACHE).free < 2*1024**3:
+        if shutil.disk_usage(cache).free < 2*1024**3:
             raise SystemExit("Less than 2 GiB free for build and model")
     if not model.exists():
         tmp = model.with_suffix(".part")
@@ -60,7 +62,7 @@ def install():
     elif digest(model) != SHA:
         raise SystemExit("Cached model SHA256 mismatch")
     if not exe.exists():
-        src = CACHE/"llama.cpp"
+        src = cache/"llama.cpp"
         if not src.exists():
             subprocess.run(["git","clone","--depth","1","--branch","v1.2.0","https://github.com/ggml-org/llama.cpp.git",str(src)],check=True)
         subprocess.run(["cmake","-S",str(src),"-B",str(src/"build"),"-DCMAKE_BUILD_TYPE=Release",
@@ -96,7 +98,7 @@ def local(session, runtime=None, evaluate=benchmark, *, guard=None, server_args=
     watcher = None
     with (ROOT/"server.log").open("ab") as log:
         proc = subprocess.Popen([str(exe),"-m",str(model),
-            *(server_args or ("-t","3","-c","512","-b","32","-ub","32","-np","1")),"--host","127.0.0.1","--port","11502","--alias","mali-local","--jinja"],
+            *(server_args or ("-t","3","-c","512","-b","32","-ub","32","-np","1")),"--host","127.0.0.1","--port","11502","--alias",MODEL_ALIAS,"--jinja"],
             stdout=log,stderr=subprocess.STDOUT)
         try:
             if control:

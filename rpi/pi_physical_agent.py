@@ -1,4 +1,4 @@
-"""Bounded Physical AI agent loop running on the Pi.
+"""Bounded MSLP agent loop running on the Pi.
 
 Observe -> Interpret -> Plan -> Validate -> Execute -> Evaluate -> Remember.
 
@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 from rpi import pi_router
 from rpi import pi_state as st
 from rpi import pi_tools as tools
+from rpi.pi_agent import MODEL_ALIAS
 
 MAX_ACTIONS = 12
 MAX_REQUEST_CHARS = 200
@@ -107,7 +108,7 @@ class LLM:
     def complete(self, text):
         # The grammar allows only an intent name, so a reply is a few tokens and always valid.
         return self.post("/v1/chat/completions", {
-            "model": "mali-local", "temperature": 0, "max_tokens": MAX_ANSWER_TOKENS, "id_slot": 0, "cache_prompt": True,
+            "model": MODEL_ALIAS, "temperature": 0, "max_tokens": MAX_ANSWER_TOKENS, "id_slot": 0, "cache_prompt": True,
             "chat_template_kwargs": {"enable_thinking": False},
             "grammar": "root ::= " + " | ".join(json.dumps(i) for i in INTENTS),
             "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}]})
@@ -605,18 +606,18 @@ class LineReader:
 def interactive(agent, reader=None, poll_s=2.0):
     reader = reader or LineReader()
     print(f"{agent.intro} Hardware is polled every {poll_s:.0f} s while idle.", flush=True)
-    print("MALI_PROMPT", flush=True)
+    print("MSLP_PROMPT", flush=True)
     while True:
         line = reader.readline(poll_s)
         if line is None:
             if agent.poll_hardware() is not None:
-                print("MALI_PROMPT", flush=True)
+                print("MSLP_PROMPT", flush=True)
             continue
         if line is False or line.strip().lower() in ("q", "quit", "exit"):
             return
         if line.strip():
             agent.handle(line)
-            print("MALI_PROMPT", flush=True)
+            print("MSLP_PROMPT", flush=True)
 
 
 def cool_down(agent):

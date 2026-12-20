@@ -26,6 +26,7 @@ def clean_ssid(raw):
 
 def key(bssid):
     """Stable short name for an access point, so records hold no hardware address."""
+    # Preserve the stored access-point IDs used to match earlier place observations.
     return hashlib.sha256(b"mali:" + bssid.lower().encode()).hexdigest()[:12]
 
 

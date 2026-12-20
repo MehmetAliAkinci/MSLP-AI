@@ -16,6 +16,7 @@ from pathlib import Path
 from rpi import pi_physical_agent as pa
 from rpi import pi_state as st
 from rpi import pi_tools
+from rpi.pi_agent import MODEL_ALIAS
 
 MAX_EXPERIMENTS = 5
 MAX_EVIDENCE_AGE_S = 120.0  # older observations no longer count as current
@@ -502,7 +503,7 @@ class InvestigationLLM(pa.LLM):
     def send(self, messages, options):
         # The grammar allows only registered names, so Qwen cannot write commands or measurements.
         return self.post("/v1/chat/completions", {
-            "model": "mali-local", "temperature": 0, "max_tokens": 12, "id_slot": 0, "cache_prompt": True,
+            "model": MODEL_ALIAS, "temperature": 0, "max_tokens": 12, "id_slot": 0, "cache_prompt": True,
             "chat_template_kwargs": {"enable_thinking": False},
             "grammar": "root ::= " + " | ".join(f'"{o}"' for o in options),
             "messages": [{"role": "system", "content": self.system}, *messages]})

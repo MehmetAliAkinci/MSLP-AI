@@ -5,7 +5,7 @@ You give an objective in plain English. The core works out which evidence it nee
 ## Use
 
 ```powershell
-$env:MALI_SSH_KEY = "$HOME\.ssh\raptor_logger"
+$env:MSLP_SSH_KEY = "$HOME\.ssh\raptor_logger"
 python pi4.py --assistant            # interactive, ends with this terminal
 python pi4.py --assistant --service  # detached on the Pi
 python pi4.py --connect              # dashboard, and lends this PC for computing

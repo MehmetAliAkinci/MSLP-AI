@@ -1,8 +1,8 @@
-# MALI | Project summary
+# MSLP | Project summary
 
 **20 December 2026 · Raspberry Pi 4 prototype**
 
-MALI helps an engineer delegate a sensor experiment while working on the rest of a system. The engineer sets an objective in English. The assistant checks the available hardware, gathers evidence, compares candidate methods and records a recommendation. The engineer decides whether to use it.
+MSLP helps an engineer delegate a sensor experiment while working on the rest of a system. The engineer sets an objective in English. The assistant checks the available hardware, gathers evidence, compares candidate methods and records a recommendation. The engineer decides whether to use it.
 
 ## What works
 
@@ -32,6 +32,6 @@ The UWB tag supplied 20 packets in four seconds with no usable anchor ranges. Th
 2. Enter `objectives` and select a completed report. On the original Pi, `objective report 4` shows the overnight gyro trial. A fresh checkout has no historical database.
 3. For a hardware-free walkthrough, open `console.html` locally and choose **Recorded trial**. This view shows a saved result.
 
-MALI is maintained separately from RAPTOR. The repository excludes model weights, private keys, raw recordings and local databases.
+MSLP is maintained separately from RAPTOR. The repository excludes model weights, private keys, raw recordings and local databases.
 
 See the [demo rehearsal](DEMO_REHEARSAL.md), [experimental method](EXPERIMENT_ENGINE.md), [hardware validation](OVERNIGHT_VALIDATION.md) and [engineering commands](AGENT_CORE.md).

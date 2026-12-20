@@ -1,4 +1,4 @@
-"""Pi 4 deployment. No system installs or RAPTOR files."""
+"""MSLP deployment for Raspberry Pi 4. No system installs or RAPTOR files."""
 import argparse, contextlib, json, os, shlex, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
 import pi_setup as pi
@@ -25,11 +25,12 @@ exec "$(command -v python3)" -E -u pi4.py --local --model """
 BIN = "https://github.com/ggml-org/llama.cpp/releases/download/b13435/llama-b13435-bin-ubuntu-arm64.tar.gz"
 SHA = "9a892f7a3741e116fcdb0ab6f1de3cf72ece97fb143572b575ca48fe7840c40a"
 HOST = "raptor@100.67.246.121"
+INPUT_PREFIX = "MSLP_INPUT "
 
 
 def ssh(*options):
-    """SSH argv. MALI_SSH_KEY names an already-authorized key; no secret is stored here."""
-    key = os.environ.get("MALI_SSH_KEY")
+    """Build SSH arguments using the configured key path."""
+    key = os.environ.get("MSLP_SSH_KEY") or os.environ.get("MALI_SSH_KEY")
     auth = ["-i",key,"-o","IdentitiesOnly=yes"] if key else []
     return ["ssh",*options,"-o","ConnectTimeout=10",*auth,HOST]
 
@@ -245,7 +246,7 @@ def relay(args, tunnel=(), link=None):
         try:
             for raw in proc.stdout:
                 line = raw.decode("utf8",errors="replace").rstrip()
-                if line=="MALI_PROMPT":
+                if line=="MSLP_PROMPT":
                     print("ask> ",end="",flush=True)
                 else:
                     print(line,flush=True)
@@ -294,7 +295,7 @@ def auto_remote():
 
 
 def interactive_prompt(message):
-    print("MALI_INPUT "+message,flush=True)
+    print(INPUT_PREFIX+message,flush=True)
     line = sys.stdin.readline()
     return line.strip() if line else "q"
 
@@ -311,8 +312,8 @@ def relay_live(raptor=False, live=False):
             proc.stdin.flush()
             for raw in proc.stdout:
                 line = raw.decode("utf8",errors="replace").rstrip()
-                if line.startswith("MALI_INPUT "):
-                    reply = input(line[11:]+" ").strip().lower()
+                if line.startswith(INPUT_PREFIX):
+                    reply = input(line.removeprefix(INPUT_PREFIX)+" ").strip().lower()
                     if raptor or live:
                         proc.stdin.write((reply+"\n").encode("utf8"))
                         proc.stdin.flush()
@@ -519,8 +520,8 @@ if __name__=="__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--local",action="store_true")
     modes = p.add_mutually_exclusive_group()
-    modes.add_argument("--assistant",action="store_true",help="Persistent IMU and location missions with on-demand inference")
-    modes.add_argument("--agent",action="store_true",help="Physical AI agent on the Pi: ask questions in English, with a local dashboard")
+    modes.add_argument("--assistant",action="store_true",help="MSLP assistant with persistent IMU and location missions and on-demand inference")
+    modes.add_argument("--agent",action="store_true",help="MSLP diagnostics on the Pi with English questions and a local dashboard")
     modes.add_argument("--investigate",action="store_true",help="Diagnose a problem step by step with up to 5 experiments")
     modes.add_argument("--explore",action="store_true",help="Read signs and Wi-Fi names, suggest the kind of place and compare with memory")
     modes.add_argument("--auto",action="store_true",help="Run three unattended camera, MPU6500 and T2 checks and save a report")

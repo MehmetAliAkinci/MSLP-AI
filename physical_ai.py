@@ -1,12 +1,12 @@
-"""EggClub read-only diagnostics CLI and compatibility imports."""
+"""MSLP read-only diagnostics CLI and compatibility imports."""
 import argparse
 import json
 from pathlib import Path
 
-from mali_core import planner, session as runtime
-from mali_core.devices import discover_pc, scan_wifi, camera_ocr
-from mali_core.replay import rows, summarize_estimates, summarize_imu, summarize_uwb
-from mali_core.planner import CATALOG, _chat
+from mslp_core import planner, session as runtime
+from mslp_core.devices import discover_pc, scan_wifi, camera_ocr
+from mslp_core.replay import rows, summarize_estimates, summarize_imu, summarize_uwb
+from mslp_core.planner import CATALOG, _chat
 
 
 class Session(runtime.Session):
@@ -35,8 +35,8 @@ def main():
         p.error('--report requires --session and baseline mode without live sources')
     if a.session and not all((a.session/n).is_file() for n in ['inputs.jsonl','outputs.jsonl']): p.error('Session must contain inputs.jsonl and outputs.jsonl')
     if a.report:
-        from mali_core.report import render
-        from mali_core.diagnosis import diagnose
+        from mslp_core.report import render
+        from mslp_core.diagnosis import diagnose
         try:
             result = diagnose({"uwb_health": summarize_uwb(a.session),
                                "estimate_health": summarize_estimates(a.session)}, True)

@@ -1,5 +1,6 @@
 import hashlib
 import io
+import os
 import tarfile
 import tempfile
 import unittest
@@ -9,6 +10,27 @@ import pi4
 
 
 class Pi4Tests(unittest.TestCase):
+    def test_ssh_key_rename_preserves_old_configuration(self):
+        with patch.dict(os.environ, {"MALI_SSH_KEY": "old-key"}, clear=True):
+            self.assertIn("old-key", pi4.ssh())
+            os.environ["MSLP_SSH_KEY"] = "new-key"
+            self.assertIn("new-key", pi4.ssh())
+            self.assertNotIn("old-key", pi4.ssh())
+
+    def test_pi3_install_reuses_existing_model_cache(self):
+        with tempfile.TemporaryDirectory() as folder:
+            legacy = Path(folder) / "mali-pi" / "runtime"
+            cache = Path(folder) / "mslp-pi" / "runtime"
+            exe = legacy / "llama.cpp/build/bin/llama-server"
+            exe.parent.mkdir(parents=True)
+            exe.touch()
+            model = legacy / pi4.pi.MODEL
+            model.touch()
+            with patch.multiple(pi4.pi, CACHE=cache, LEGACY_CACHE=legacy), \
+                 patch.object(pi4.pi, "digest", return_value=pi4.pi.SHA):
+                self.assertEqual(pi4.pi.install(), (exe, model))
+            self.assertFalse(cache.exists())
+
     def test_assistant_archive_runs_without_the_checkout(self):
         import subprocess
         import sys
@@ -32,8 +54,8 @@ class Pi4Tests(unittest.TestCase):
         import subprocess, sys, contextlib
         spawn = subprocess.Popen
         script = ("import sys; assert sys.stdin.buffer.read(4)==b'pack'; "
-                  "print('MALI_INPUT open',flush=True); assert sys.stdin.buffer.readline()==b'\\n'; "
-                  "print('MALI_INPUT repeat',flush=True); assert sys.stdin.buffer.readline()==b'y\\n'")
+                  "print('MSLP_INPUT open',flush=True); assert sys.stdin.buffer.readline()==b'\\n'; "
+                  "print('MSLP_INPUT repeat',flush=True); assert sys.stdin.buffer.readline()==b'y\\n'")
         def simulate_ssh(argv,**kw):
             self.assertIn("head -c 4",argv[-1])
             return spawn([sys.executable,"-c",script],**kw)

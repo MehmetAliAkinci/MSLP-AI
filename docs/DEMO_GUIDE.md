@@ -1,4 +1,4 @@
-# Demo guide
+# MSLP demo guide
 
 ## Before the demo
 
@@ -7,11 +7,10 @@
 - Run the agent once beforehand. The first start after a prompt or model change takes about a minute longer.
 - Let the Pi cool between long runs.
 
-## Start (PowerShell)
+## Start from the repository root (PowerShell)
 
 ```powershell
-cd C:\Users\memoa\mali
-$env:MALI_SSH_KEY = "$HOME\.ssh\raptor_logger"
+$env:MSLP_SSH_KEY = "$HOME\.ssh\raptor_logger"
 python pi4.py --agent
 ```
 

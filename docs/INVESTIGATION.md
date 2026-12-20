@@ -91,7 +91,7 @@ Peak temperature was 74.5 °C in the Qwen session and 77.9 °C in the benchmark.
 ## Commands
 
 ```powershell
-$env:MALI_SSH_KEY = "$HOME\.ssh\raptor_logger"
+$env:MSLP_SSH_KEY = "$HOME\.ssh\raptor_logger"
 python pi4.py --investigate                                          # interactive, dashboard on http://127.0.0.1:8765
 python pi4.py --investigate --ask "Why are UWB ranges missing?"      # one question, then exit
 python pi4.py --investigate --no-llm                                 # rules only

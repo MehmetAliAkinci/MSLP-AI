@@ -1,4 +1,4 @@
-# Morning report, 20 December 2026
+# MSLP morning report, 20 December 2026
 
 ## 1. Summary
 
@@ -129,8 +129,7 @@ No calibration, sensor setting, system service or network setting was changed. N
 ## 16. Start the system
 
 ```powershell
-cd C:\Users\memoa\mali
-$env:MALI_SSH_KEY = "$HOME\.ssh\raptor_logger"
+$env:MSLP_SSH_KEY = "$HOME\.ssh\raptor_logger"
 python pi4.py --assistant
 ```
 

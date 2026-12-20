@@ -1,5 +1,5 @@
 import unittest
-from mali_core.diagnosis import diagnose
+from mslp_core.diagnosis import diagnose
 
 
 class DiagnosisTests(unittest.TestCase):

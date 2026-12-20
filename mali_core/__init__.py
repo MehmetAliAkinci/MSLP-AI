@@ -1,1 +1,0 @@
-"""Physical AI diagnostic layers."""

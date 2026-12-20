@@ -1,4 +1,4 @@
-# Physical AI | Pi 4 ve RAPTOR
+# MSLP | Pi 4 ve RAPTOR
 
 ## Demo1 sorgulama
 
@@ -54,7 +54,7 @@ PowerShell'de `python pi4.py --discover` çalıştırın. Kod SSH üzerinden bel
 
 ## Model karşılaştırması
 
-Ana hedef forge-pi üzerinde mevcut Ubuntu kurulumunu korumak. Aşağıdaki komut Windows PowerShell'de mali klasöründen, RAPTOR deneyleri durmuşken çalıştırılır.
+Ana hedef forge-pi üzerinde mevcut Ubuntu kurulumunu korumak. Aşağıdaki komut Windows PowerShell'de depo kök dizininden, RAPTOR deneyleri durmuşken çalıştırılır.
 
 ```powershell
 python pi4.py
@@ -75,8 +75,8 @@ python pi_setup.py --host jarvis-ethernet
 
 - Betik önce kartın Pi 3 Model B ailesinden olduğunu, 64 bit Linux ve Python kullandığını kontrol eder. Farklı cihazda kurulumu durdurur.
 - Pi'de internet, Python 3.9+, git, cmake, make, C++ derleyicisi ve ilk kurulum için en az 2 GiB boş alan öngörülür. Betik sistem paketlerini değiştirmez.
-- Altı Python dosyası ~/mali-pi/run.XXXXXXXX altında yeni bir dizine aktarılır. Gerçek dizin adı ekrana yazılır. RAPTOR kayıtları ve PC modeli aktarılmaz.
-- Pi, yaklaşık 397 MB Qwen3-0.6B-Q4_K_M.gguf dosyasını indirir ve SHA-256 değerini doğrular. llama.cpp v1.2.0 tek derleme işiyle hazırlanır. İlk derleme uzun sürebilir veya bellek yetersiz kalabilir. Model ve derleme ~/mali-pi/runtime altında tekrar kullanılır.
+- Altı Python dosyası ~/mslp-pi/run.XXXXXXXX altında yeni bir dizine aktarılır. Gerçek dizin adı ekrana yazılır. RAPTOR kayıtları ve PC modeli aktarılmaz.
+- Pi, yaklaşık 397 MB Qwen3-0.6B-Q4_K_M.gguf dosyasını indirir ve SHA-256 değerini doğrular. llama.cpp v1.2.0 tek derleme işiyle hazırlanır. İlk derleme uzun sürebilir veya bellek yetersiz kalabilir. Model ve derleme ~/mslp-pi/runtime altında tekrar kullanılır.
 - llama-server yalnızca 127.0.0.1:11502 üzerinde, 512 token bağlam ve 3 işlemci iş parçacığıyla açılır. Deneme bitince kapatılır. Başlatma hatalarında çalışma dizinindeki server.log incelenir.
 
 ## 2. Türkçe komut testi

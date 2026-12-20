@@ -1,6 +1,6 @@
 # Optional systemd USER unit. Not installed by any script. See AGENT_CORE.md.
 [Unit]
-Description=Physical AI engineering assistant
+Description=MSLP engineering assistant
 
 [Service]
 WorkingDirectory=%h/physical_ai/current

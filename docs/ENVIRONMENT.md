@@ -115,7 +115,7 @@ One developer wrote the labels, the word list and the filter, so treat this as a
 
 ## Wi-Fi
 
-Listing nearby networks needs root. The owner allowed one read-only command, in `/etc/sudoers.d/mali-wifi`:
+Listing nearby networks needs root. The existing Pi rule is stored under its original filename, `/etc/sudoers.d/mali-wifi`.
 
 ```
 raptor ALL=(root) NOPASSWD: /usr/sbin/iw dev wlan0 scan

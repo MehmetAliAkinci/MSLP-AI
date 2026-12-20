@@ -8,7 +8,7 @@ from pathlib import Path
 
 PAGE = r"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Physical AI | forge-pi</title><style>
+<title>MSLP | forge-pi</title><style>
 :root{--page:#0b0b0b;--card:#191919;--ink:#efefef;--dim:#9c9c9c;--line:#303030;--blue:#338ced;
 --good:#0aac23;--warn:#fbb315;--serious:#f18a59;--bad:#dc3c3d}
 *{box-sizing:border-box}body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 system-ui,"Segoe UI",sans-serif}
@@ -55,7 +55,7 @@ main:not(.engtab)>.eng{display:none}main.engtab>section:not(.eng),main.engtab>di
 .cols{display:grid;gap:4px 24px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))}
 #planLog{font-size:13px;line-height:1.65;max-height:155px;overflow:auto}
 </style></head><body><main>
-<header><h1>Physical AI agent</h1><span class="dim" id="mode"></span><span id="busy" class="st none"></span></header>
+<header><h1>MSLP</h1><span class="dim" id="mode"></span><span id="busy" class="st none"></span></header>
 <aside id="activity" hidden class="card"><b id="stage"></b><span id="elapsed"></span><span id="usage" class="dim"></span><button id="cancel" disabled>Cancel operation</button><span id="notice" role="status"></span></aside>
 <aside id="missions" class="card" hidden>
 <header><h2>Sensor tasks</h2><span id="feedback" role="status" class="dim"></span><button id="pauseTasks">Pause all</button></header>

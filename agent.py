@@ -1,4 +1,4 @@
-"""Physical AI v0.1 — bounded tool-using agent, no physical actuators."""
+"""MSLP v0.1 — bounded tool-using agent, no physical actuators."""
 from __future__ import annotations
 
 import argparse

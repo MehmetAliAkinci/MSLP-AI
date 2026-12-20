@@ -11,6 +11,7 @@ import time
 from rpi import pi_planner
 from rpi import pi_explore
 from rpi import pi_physical_agent as pa
+from rpi.pi_agent import MODEL_ALIAS
 import pi_setup
 from rpi import pi_tools
 
@@ -73,7 +74,7 @@ class AdaptiveLLM(pa.LLM):
     def ask_json(self, messages, schema, max_tokens):
         """One bounded JSON reply for the engineering core, with the same load, guard and unload steps."""
         def invoke():
-            data = self.post("/v1/chat/completions", {"model":"mali-local", "temperature":0, "max_tokens":max_tokens,
+            data = self.post("/v1/chat/completions", {"model":MODEL_ALIAS, "temperature":0, "max_tokens":max_tokens,
                 "chat_template_kwargs":{"enable_thinking":False}, "messages":messages,
                 "response_format":{"type":"json_schema","json_schema":{"name":"reply","strict":True,"schema":schema}}})
             return json.loads(data["choices"][0]["message"]["content"])

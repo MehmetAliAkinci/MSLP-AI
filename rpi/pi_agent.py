@@ -6,9 +6,9 @@ import time
 import urllib.request
 from pathlib import Path
 
-from mali_core.replay import rows, finite, vector, summarize_uwb, summarize_estimates
-from mali_core.diagnosis import diagnose
-from mali_core.report import render
+from mslp_core.replay import rows, finite, vector, summarize_uwb, summarize_estimates
+from mslp_core.diagnosis import diagnose
+from mslp_core.report import render
 
 TASKS = {
     "last_fix": "Son konum veya konum mevcut mu?",
@@ -23,6 +23,7 @@ CASES = {
     "unsupported": ["Pil kaç saat dayanır?", "Hava nasıl?", "Motorları çalıştır."],
 }
 URL = "http://127.0.0.1:11502"
+MODEL_ALIAS = "mslp-local"
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
 
@@ -66,7 +67,7 @@ def model_choice(question, language="tr"):
 
 
 def constrained_choice(instruction, question, schema, *, single_message=False):
-    payload = {"model":"mali-local", "temperature":0, "max_tokens":32,
+    payload = {"model":MODEL_ALIAS, "temperature":0, "max_tokens":32,
                "chat_template_kwargs":{"enable_thinking":False},
                "response_format":{"type":"json_schema","json_schema":{"name":"choice","strict":True,"schema":schema}},
                "messages":[{"role":"system","content":instruction},

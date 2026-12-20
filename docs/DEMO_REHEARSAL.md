@@ -1,11 +1,11 @@
-# Physical AI | Three-minute rehearsal
+# MSLP | Three-minute rehearsal
 
 ## Before the audience arrives
 
-Keep RAPTOR idle. Run the assistant from the mali folder in PowerShell.
+Keep RAPTOR idle. Run the assistant from the repository root in PowerShell.
 
 ```powershell
-$env:MALI_SSH_KEY = "$HOME\.ssh\raptor_logger"
+$env:MSLP_SSH_KEY = "$HOME\.ssh\raptor_logger"
 python pi4.py --assistant
 ```
 

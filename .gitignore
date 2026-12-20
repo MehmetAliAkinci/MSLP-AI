@@ -6,6 +6,7 @@ models/
 ollama_local.log
 model_smoke.json
 backups/
+.mslp-git/
 .mali-git/
 .venv/
 .env
