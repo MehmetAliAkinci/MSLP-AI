@@ -17,6 +17,8 @@ from engineering import plasticity, wheel_cases
 from engineering.providers import OpenAICompatible
 from engineering.wheel_perception import analyze
 
+from rpi.wheel_camera import Preview
+
 PAGE = Path(__file__).with_name("wheel_demo.html")
 PORT = 8766
 
@@ -74,16 +76,23 @@ def validated(reply, schema):
             and all(reply[key] in field["enum"] for key, field in schema["properties"].items()))
 
 
-def live_snapshot():
+def live_snapshot(preview, selected_frame=None):
     """Summarize an on-demand IMU read and one camera frame without a body-frame assumption."""
-    from rpi import pi_camera, pi_live
+    from rpi import pi_live
 
     imu = pi_live.read_imu()
     imu_attempts = [imu["status"]]
     if imu["status"] == "IO_ERROR":
         imu = pi_live.read_imu()
         imu_attempts.append(imu["status"])
-    camera = pi_camera.check()
+    imu_finished = utc()
+    camera = selected_frame
+    if camera is None:
+        try:
+            _, camera, _ = preview.frame()
+        except RuntimeError as exc:
+            camera = {"status": "CAMERA_ERROR", "detail": str(exc)}
+
     evidence = analyze([])
     evidence.update(status="observed_only" if imu["status"] == "SAMPLES_RECEIVED" and not imu.get("clipped")
                     else "insufficient_evidence",
@@ -91,7 +100,8 @@ def live_snapshot():
     return evidence, {
         "imu": {key: imu.get(key) for key in ("status", "gyro_mean_dps", "gyro_scatter_dps", "reads", "clipped")},
         "imu_attempts": imu_attempts,
-        "camera": {key: camera.get(key) for key in ("status", "luma_mean", "luma_std", "low_contrast")},
+        "imu_finished_utc": imu_finished,
+        "camera": camera,
     }
 
 
@@ -210,6 +220,7 @@ class Demo:
         self.store, self.infer, self.live = store, infer, live
         self.lock = threading.Lock()
         self.active = None
+        self.preview = Preview() if live else None
 
     def snapshot(self):
         with self.lock:
@@ -220,7 +231,7 @@ class Demo:
         return {"host": socket.gethostname(), "cases": cases, "active": active,
                 "model_enabled": self.infer is not None, "runs": self.store.recent()}
 
-    def submit(self, case, use_model):
+    def submit(self, case, use_model, selected_frame=None):
         if case not in wheel_cases.CASES and not (case == "live" and self.live):
             return False
         with self.lock:
@@ -229,7 +240,7 @@ class Demo:
             started = utc()
             self.active = {"case_id": case, "stage": "Queued", "started": started,
                            "events": [{"utc": started, "message": "Queued"}]}
-        threading.Thread(target=self.run, args=(case, use_model), daemon=False).start()
+        threading.Thread(target=self.run, args=(case, use_model, selected_frame), daemon=False).start()
         return True
 
     def stage(self, text):
@@ -240,14 +251,17 @@ class Demo:
                 self.active["stage"] = text
                 self.active["events"].append({"utc": stamp, "message": text})
 
-    def run(self, case, use_model=True):
+    def run(self, case, use_model=True, selected_frame=None):
         started = time.monotonic()
         report = {"case_id": case, "started": utc(), "status": "started", "context": None, "ranking": []}
         run_id = None
         try:
             self.stage("Collecting live IMU and camera summaries" if case == "live" else "Evaluating synthetic evidence")
             if case == "live":
-                evidence, hardware = live_snapshot()
+                evidence, hardware = live_snapshot(self.preview, selected_frame)
+                if hardware["camera"].get("frame_id"):
+                    self.stage("Measured camera frame " + hardware["camera"]["frame_id"])
+                self.stage("IMU snapshot · " + hardware["imu"]["status"])
                 label, source, context, feasible = "Live · Pi sensor snapshot", "live snapshot", None, ()
                 report["hardware"] = hardware
             else:
@@ -305,7 +319,7 @@ def server_for(demo, port):
         def host_is_local(self):
             return self.headers.get("Host", "").rsplit(":", 1)[0] in ("localhost", "127.0.0.1")
 
-        def reply(self, status, content_type, body):
+        def reply(self, status, content_type, body, frame_meta=None):
             self.send_response(status)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(body)))
@@ -313,6 +327,8 @@ def server_for(demo, port):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
                              "script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            if frame_meta is not None:
+                self.send_header("X-Frame-Meta", json.dumps(frame_meta, separators=(",", ":")))
             self.end_headers()
             self.wfile.write(body)
 
@@ -328,11 +344,24 @@ def server_for(demo, port):
         def do_POST(self):
             if not self.host_is_local() or self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                 return self.reply(403, "text/plain", b"Local origin required.")
+            if self.path == "/api/camera/frame" and demo.preview:
+                try:
+                    pixels, features, tiles = demo.preview.frame()
+                except RuntimeError as exc:
+                    return self.reply(503, "text/plain", str(exc).encode())
+                return self.reply(200, "application/octet-stream", pixels, {"features": features, "tiles": tiles})
             if self.path != "/api/run":
                 return self.reply(404, "text/plain", b"Not found.")
             mode = self.headers.get("X-Inference", "qwen")
+            frame_id = self.headers.get("X-Frame")
+            case = self.headers.get("X-Scenario")
+            selected_frame = None
+            if frame_id is not None:
+                selected_frame = demo.preview.selected(frame_id) if demo.preview and case == "live" else None
+                if selected_frame is None:
+                    return self.reply(409, "text/plain", b"Frame expired. Select a new live frame.")
             if (mode not in ("qwen", "rules") or self.headers.get("Content-Length") not in (None, "0")
-                    or not demo.submit(self.headers.get("X-Scenario"), mode == "qwen")):
+                    or not demo.submit(case, mode == "qwen", selected_frame)):
                 return self.reply(409, "text/plain", b"Unknown scenario or another run is active.")
             return self.reply(202, "text/plain", b"Queued.")
 

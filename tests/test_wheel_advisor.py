@@ -101,7 +101,7 @@ class WheelDemoTests(unittest.TestCase):
 
         imu = {"status": "SAMPLES_RECEIVED", "gyro_mean_dps": [0, 0, 1]}
         with patch("rpi.pi_live.read_imu", side_effect=[{"status": "IO_ERROR"}, imu]), patch(
-                "rpi.pi_camera.check", return_value={"status": "FRAME_RECEIVED", "luma_std": 21}):
+                "rpi.wheel_camera.Preview.frame", return_value=(b"", {"status": "FRAME_RECEIVED", "luma_std": 21}, [])):
             Demo(self.store, infer=infer, live=True).run("live")
         report = self.store.recent()[0]
         self.assertEqual(report["source"], "live snapshot")

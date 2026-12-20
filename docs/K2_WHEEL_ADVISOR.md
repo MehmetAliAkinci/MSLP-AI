@@ -10,6 +10,16 @@ Connect the computer to the same Tailscale network and keep this SSH tunnel open
 ssh -N -L 127.0.0.1:8766:127.0.0.1:8766 raptor@100.67.246.121
 ```
 
+## Show the robot camera in a browser
+
+1. Leave the tunnel terminal open. In Chrome or Firefox on the same laptop, enter `http://127.0.0.1:8766/` in the address bar. Refresh the page if it was already open. Look for **Wheel response monitor** and **forge-pi · connected**.
+2. In **Robot camera**, click **Start camera**. With RAPTOR idle, point the camera at a well-lit object. The 320 × 240 color preview updates at up to four frames per second. Move the object to see **Changed since last frame** respond.
+3. Turn on **Highlight detail**. Tiles with strong brightness transitions get a green outline. Brightness and contrast summarize sampled luma. Strong edges measures the percentage of adjacent horizontal samples differing by at least 16 levels. Frame change applies that threshold between consecutive frames. Lighting changes can also raise it.
+4. Click **Analyze this frame**. The Pi pairs that frame’s timestamp and measurements with a fresh IMU reading. Follow the current operation under **Run analysis**. In the resulting **Advisory inference**, read the selected frame timestamp, assessment, and recommended next check. Open **System instructions and model input** and **Model output** to see the actual exchange. The preview continues while the advice refers to the selected frame.
+5. Click **Stop camera** when finished. Leaving the tab also pauses its preview. One camera process serves all viewers and releases the camera after four idle seconds. Pixels stay in memory. The decision log retains only the selected frame’s numerical features.
+
+Qwen3 on the Pi is a text model. It receives the numeric features and IMU summary, and selects an assessment and next check from the allowed choices. The Pi extracts the features. The browser renders the pixels and tile outlines. A preview never runs inference by itself. If the Pi resource guard triggers, the advisory panel labels the rules fallback.
+
 ## Demo sequence
 
 1. Choose **A1 · First unexpected turn** and select **Analyze with Qwen**. The yaw plot shows the disagreement with the straight command. The advice panel shows the actual local model and the accepted categorical output. Expand **Run timeline**, **System instructions and model input**, or **Model output** to inspect the exchange. Use the saved decision in the log for a short presentation.
@@ -19,7 +29,7 @@ ssh -N -L 127.0.0.1:8766:127.0.0.1:8766 raptor@100.67.246.121
 
 Each run records its first choice before the fixture outcomes are read. A1 and B update once per case and strategy version. The local SQLite file retains weights, evidence run IDs, prompts and responses across restarts. The distance and score examples are synthetic. Camera direction in a replay is a fixture input.
 
-When enabled on the Pi, **Live · Pi sensor snapshot** reads one IMU window and one camera frame for a summary. Keep RAPTOR idle during capture. The snapshot reports sensor-frame gyro rates and frame statistics. An IMU I/O error gets one retry and both attempts appear in the record. A live fault verdict requires a verified mounting transform, timestamped command and motion observations. The wheel dashboard's decisions are advisory. No image is stored, and the app has no motion command endpoint.
+When enabled on the Pi, **Live · Pi sensor snapshot** reads one IMU window and requests a current camera frame from the shared capture process. Keep RAPTOR idle during capture. The snapshot reports sensor-frame gyro rates and frame statistics. An IMU I/O error gets one retry and both attempts appear in the record. A live fault verdict requires a verified mounting transform, timestamped command and motion observations. The wheel dashboard's decisions are advisory. No image is stored, and the app has no motion command endpoint.
 
 ## Start or replay locally
 

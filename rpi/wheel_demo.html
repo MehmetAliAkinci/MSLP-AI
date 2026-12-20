@@ -19,6 +19,8 @@ label{display:block;margin:14px 0 6px;color:var(--muted)}select,button{font:inhe
 .table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}td{font-variant-numeric:tabular-nums}td a{color:var(--mint)}
 details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}summary{cursor:pointer;color:var(--mint)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101618;padding:10px;border-radius:8px;font:12px/1.5 var(--mono);max-height:280px;overflow:auto}.model p{margin-top:8px}.model .status{color:var(--muted)}
 @media(max-width:750px){.wrap{padding:0 13px 28px}.layout{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}.card{padding:13px}header strong+span{margin-left:5px}}@media(max-width:465px){aside,.choice{grid-template-columns:1fr}}
+.feed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(160px,1fr);gap:16px;align-items:center;margin:14px 0}.viewfinder{aspect-ratio:4/3;background:#0b1011;border-radius:8px;display:grid;place-items:center;overflow:hidden}.viewfinder>*{grid-area:1/1}.viewfinder canvas{width:100%;height:auto;margin:0}.feed dl{margin:0}.feed dt{color:var(--muted);margin-top:6px}.feed dd{margin:0;font:600 17px var(--mono)}.camera-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.camera-actions label{margin:0}.feed [hidden]{display:none}.camera-actions input{accent-color:var(--mint)}
+@media(max-width:600px){.feed{grid-template-columns:1fr}.feed dl{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 12px}}
 </style>
 </head>
 <body>
@@ -36,6 +38,18 @@ details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}summary
 <section class="card"><h2>Decision log</h2><div id="history"><small>Waiting for a saved run.</small></div></section>
 </aside>
 <main>
+<section class="card" id="camera-panel" hidden>
+<div class="row"><h2>Robot camera</h2><span class="status">OV5647 · live on demand</span></div>
+<div class="feed"><div class="viewfinder"><canvas id="video" width="320" height="240" role="img" aria-label="Live robot camera with optional scene detail overlay" hidden></canvas><small id="camera-placeholder">Preview paused</small></div>
+<div><h3>Frame measurements</h3><dl>
+<dt>Brightness · 0–255</dt><dd id="brightness">—</dd>
+<dt>Contrast · luma σ</dt><dd id="contrast">—</dd>
+<dt>Strong edges</dt><dd id="edges">—</dd>
+<dt>Changed since last frame</dt><dd id="changed">—</dd></dl></div></div>
+<div class="camera-actions"><button id="preview">Start camera</button><button id="analyze-frame" class="primary" disabled>Analyze this frame</button><label><input type="checkbox" id="overlay"> Highlight detail</label></div>
+<p class="muted pad" id="camera-state" role="status">Start the preview to see the robot’s view.</p>
+<small>Highlighted tiles contain strong brightness transitions. Analyze this frame sends its measurements and a fresh IMU reading to Qwen.</small>
+</section>
 <section class="card" id="empty"><h2>No analysis selected</h2><p class="muted pad">Choose an observation to see yaw evidence, the assessment, and strategy scores.</p></section>
 <div id="result" hidden>
 <section class="card"><div class="row"><h2 id="case-title"></h2><span class="status" id="label"></span></div>
@@ -46,7 +60,7 @@ details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}summary
 <div class="choice"><div><small>With prior cases</small><b id="remembered"></b></div><div><small>With empty history</small><b id="baseline"></b></div></div>
 <div class="table-wrap pad"><table><thead><tr><th>Feasible strategy</th><th>Before</th><th>After</th><th>Final distance</th><th>Outcome</th><th>Evidence runs</th></tr></thead><tbody id="ranking"></tbody></table></div>
 <p id="strategy-note" class="muted pad"></p></section>
-<section class="card pad model"><div class="row"><h2>Advisory inference</h2><span id="model" class="status"></span></div><p id="decision"></p><p class="muted" id="next"></p>
+<section class="card pad model"><div class="row"><h2>Advisory inference</h2><span id="model" class="status"></span></div><p id="input-frame" class="muted" hidden></p><p id="decision"></p><p class="muted" id="next"></p>
 <details><summary>Run timeline</summary><pre id="events"></pre></details>
 <details><summary>System instructions and model input</summary><pre id="prompt"></pre></details>
 <details><summary>Model output</summary><pre id="response"></pre></details></section>
@@ -133,6 +147,9 @@ function display(run) {
         : run.case_id === "a2" ? "A2 compares first picks using fixed fixture outcomes. Evaluation leaves memory unchanged."
         : (run.outcomes || []).some(outcome => outcome.learned) ? "Completed A1 or B results updated this context once."
         : "This run added no new score updates.";
+    const frame = run.hardware?.camera;
+    byId("input-frame").hidden = !frame?.frame_id;
+    byId("input-frame").textContent = frame?.frame_id ? "Analyzed frame " + frame.frame_id + " · brightness " + frame.luma_mean + " · contrast " + frame.luma_std + " · strong edges " + frame.edge_pct + "%" : "";
     const model = run.model || {};
     byId("model").textContent = model.name ? model.name + " · " + model.status + " · " + number(model.elapsed_s, 1) + " s"
         : model.status === "unavailable" ? "Rules fallback" : model.status === "disabled" ? "Rules only" : classify(run.status);
@@ -148,6 +165,7 @@ function display(run) {
 function render(state) {
     snapshot = state;
     byId("connection").textContent = state.host + " · connected";
+    byId("camera-panel").hidden = !state.cases.live;
     if (!caseMenu.options.length) {
         for (const [id, title] of Object.entries(state.cases)) caseMenu.add(new Option(title, id));
     }
@@ -155,6 +173,7 @@ function render(state) {
     const busy = requested || Boolean(state.active);
     byId("qwen").disabled = busy || !state.model_enabled;
     byId("rules").disabled = busy;
+    updateFrameButton();
     const marker = JSON.stringify(state.runs.map(run => [run.id, run.status]));
     const run = state.runs.find(entry => entry.id === selected) || state.runs[0];
     if (marker === signature) return;
@@ -180,23 +199,95 @@ async function poll() {
     }
     setTimeout(poll, 1350);
 }
-async function run(mode) {
+async function run(mode, frameId = null) {
     requested = true;
+    updateFrameButton();
     byId("qwen").disabled = true;
     byId("rules").disabled = true;
     byId("stage").textContent = "Submitting observation…";
     try {
-        const reply = await fetch("/api/run", {method:"POST", headers:{"X-Scenario":caseMenu.value, "X-Inference":mode},
+        const headers = {"X-Scenario":caseMenu.value, "X-Inference":mode};
+        if (frameId) headers["X-Frame"] = frameId;
+        const reply = await fetch("/api/run", {method:"POST", headers,
             signal:AbortSignal.timeout(5000)});
         if (!reply.ok) throw Error(await reply.text());
         selected = null; signature = null;
         byId("stage").textContent = "Waiting for the Pi…";
     } catch (error) {
         byId("stage").textContent = error.message;
+        if (frameId) byId("camera-state").textContent = error.message;
     } finally {
         requested = false;
     }
 }
+let feed = null, shownFrame = null;
+const video = byId("video"), ctx = video.getContext("2d");
+const width = video.width, height = video.height, area = width * height;
+const imageData = ctx.createImageData(width, height);
+function updateFrameButton() {
+    byId("analyze-frame").disabled = !shownFrame || !snapshot?.model_enabled || requested || Boolean(snapshot?.active);
+}
+function paint(bytes, meta) {
+    if (bytes.length !== area * 1.5) throw Error("Incomplete preview frame.");
+    const rgba = imageData.data;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const pos = y * width + x, uv = (y >> 1) * (width >> 1) + (x >> 1);
+            const luma = 1.164 * (bytes[pos] - 16), u = bytes[area + uv] - 128, v = bytes[area * 1.25 + uv] - 128;
+            rgba[4*pos] = luma + 1.596*v;
+            rgba[4*pos+1] = luma - .392*u - .813*v;
+            rgba[4*pos+2] = luma + 2.017*u;
+            rgba[4*pos+3] = 255;
+        }
+    }
+    ctx.putImageData(imageData, 0, 0);
+    if (byId("overlay").checked) meta.tiles.forEach((pct, i) => {
+        if (pct < 8) return;
+        ctx.strokeStyle = "#a4eccd";
+        ctx.strokeRect((i%4)*width/4+1, Math.floor(i/4)*height/4+1, width/4-2, height/4-2);
+    });
+    const f = meta.features;
+    byId("brightness").textContent = f.luma_mean;
+    byId("contrast").textContent = f.luma_std + (f.low_contrast ? " · low" : "");
+    byId("edges").textContent = f.edge_pct + "%";
+    byId("changed").textContent = f.changed_pct == null ? "First frame" : f.changed_pct + "%";
+    byId("camera-state").textContent = "Live frame · " + f.frame_id;
+    video.hidden = false; byId("camera-placeholder").hidden = true;
+    shownFrame = f.frame_id;
+    updateFrameButton();
+}
+function stopFeed(message) {
+    feed?.abort(); feed = null; shownFrame = null;
+    byId("preview").textContent = "Start camera";
+    video.hidden = true; byId("camera-placeholder").hidden = false;
+    for (const id of ["brightness","contrast","edges","changed"]) byId(id).textContent = "—";
+    byId("camera-state").textContent = message;
+    updateFrameButton();
+}
+async function nextFrame(controller) {
+    try {
+        const reply = await fetch("/api/camera/frame", {method:"POST", signal:AbortSignal.any([controller.signal, AbortSignal.timeout(18000)])});
+        if (!reply.ok) throw Error(await reply.text());
+        const bytes = new Uint8Array(await reply.arrayBuffer());
+        if (controller !== feed) return;
+        paint(bytes, JSON.parse(reply.headers.get("X-Frame-Meta")));
+        setTimeout(() => {if (feed === controller) nextFrame(controller);}, 220);
+    } catch (error) {
+        if (controller === feed) stopFeed("Preview stopped. " + error.message);
+    }
+}
+byId("preview").onclick = () => {
+    if (feed) return stopFeed("Preview paused.");
+    feed = new AbortController();
+    byId("preview").textContent = "Stop camera"; byId("camera-state").textContent = "Opening the Pi camera…";
+    nextFrame(feed);
+};
+document.addEventListener("visibilitychange", () => {if (document.hidden && feed) stopFeed("Preview paused while the tab was hidden.");});
+byId("analyze-frame").onclick = () => {
+    if (!shownFrame) return;
+    caseMenu.value = "live";
+    run("qwen", shownFrame);
+};
 byId("qwen").onclick = () => run("qwen");
 byId("rules").onclick = () => run("rules");
 poll();
