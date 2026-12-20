@@ -87,7 +87,7 @@ def watch_memory(proc, stop, stats):
         stop.wait(0.5)
 
 
-def local(session, runtime=None, evaluate=benchmark, *, guard=None, server_args=None, control=None):
+def local(session, runtime=None, evaluate=benchmark, *, guard=None, server_args=None, control=None, port=11502):
     if runtime is None:
         subprocess.run(["sh","-c",CHECK],check=True)
         runtime = install()
@@ -96,9 +96,10 @@ def local(session, runtime=None, evaluate=benchmark, *, guard=None, server_args=
     start = time.monotonic()
     stop = threading.Event()
     watcher = None
+    url = URL if port == 11502 else f"http://127.0.0.1:{port}"
     with (ROOT/"server.log").open("ab") as log:
         proc = subprocess.Popen([str(exe),"-m",str(model),
-            *(server_args or ("-t","3","-c","512","-b","32","-ub","32","-np","1")),"--host","127.0.0.1","--port","11502","--alias",MODEL_ALIAS,"--jinja"],
+            *(server_args or ("-t","3","-c","512","-b","32","-ub","32","-np","1")),"--host","127.0.0.1","--port",str(port),"--alias",MODEL_ALIAS,"--jinja"],
             stdout=log,stderr=subprocess.STDOUT)
         try:
             if control:
@@ -110,7 +111,7 @@ def local(session, runtime=None, evaluate=benchmark, *, guard=None, server_args=
                 if proc.poll() is not None:
                     raise RuntimeError("llama-server stopped. See server.log")
                 try:
-                    with HTTP.open(URL+"/health",timeout=2) as r:
+                    with HTTP.open(url+"/health",timeout=2) as r:
                         if json.load(r).get("status")=="ok" and proc.poll() is None:
                             break
                 except (OSError,ValueError):

@@ -15,7 +15,7 @@ from rpi.pi_agent import metrics
 
 
 COMMANDS = frozenset(("objectives", "findings", "experiments", "tools", "imu report", "imu", "location", "start imu", "start location",
-                      "stop imu", "stop location", "priority", "resume",
+                      "stop imu", "stop location", "priority", "resume", "motion learning", "motion demo",
                       "goal localization", "goal imu", "goal uwb", "stop goal", "retry goal"))
 
 

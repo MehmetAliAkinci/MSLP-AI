@@ -1,0 +1,11 @@
+# K2 and K3 integration
+
+- Scope · Combine K2's Pi dashboard with K3's optical-flow evidence, sensor voting and simulated motion learning. Keep K3's calibration and recorder entry points available.
+- Branches · `feat/k2-wheel-advisor` and `feat/motion-learning` merged on `feat/k2-k3-integration` from current `main`. Git found no file conflicts.
+- Acceptance · One dashboard can run joint yaw and fault diagnostics, show simulated motion comparisons, and retain existing camera, search and wheel replay behavior. Synthetic diagnoses remain separate from live sensor snapshots. Physical calibration remains read-only and requires verified data.
+- Integration · `engineering/joint_replay.py` runs K3 optical flow and fault isolation using K2's central yaw classifier. The dashboard and Qwen see K3's diagnostic recommendation. The dashboard also runs K3's simulated motion comparison using the existing SQLite file with its own table. Replay cases are exposed when OpenCV and NumPy are available.
+- Verification · Chrome exercised disagreement, recovery, and all three motion comparisons. Focused tests confirm the camera check reaches Qwen's allowed schema, trust recovers to 0.84, and replaying the motion case leaves its two learning episodes deduplicated. The model-backed route and real sensor snapshot remain part of the K2 dashboard.
+- Deployment · Joint behavior was verified locally. Live wheel decisions still need a verified body-axis transform, synchronized command, and mapped sensor records. The installed robot service was kept available for the existing demo.
+- Pi smoke test · A separate test database on forge-pi produced the accepted Qwen3 0.6B reply `sensor_disagreement / check_camera` in about 41 seconds. The remembered A2 strategy reached the synthetic target in one attempt, the empty-history arm took two, and the fixed short arc missed.
+- Test isolation · The existing cooldown test patched the shared Python `time.sleep`, so other threads could inflate its call count. Its mock now wraps only the physical-agent module's clock. The targeted test passes.
+- Final verification · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q` passed all 326 tests. [PR #2](https://github.com/MehmetAliAkinci/MSLP-AI/pull/2) requests K3 review before the merge to main.

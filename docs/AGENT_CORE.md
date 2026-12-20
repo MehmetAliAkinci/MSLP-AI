@@ -19,6 +19,7 @@ python pi4.py --stop-service
 | `pause`, `resume`, `stop`, `retry objective <n>` | Control one objective. |
 | `recheck objective <n>` | Test the same frozen solution on data recorded after its last test. |
 | `experiments`, `findings`, `tools` | Records and capabilities. |
+| `motion demo` | Run a synthetic [sensor substitution and EKF replay](MOTION_REPLAY.md) without using the robot or recording a finding. |
 
 The same controls are in the dashboard's Engineering tab. All earlier commands still work.
 

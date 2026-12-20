@@ -11,7 +11,15 @@ median(last(5, history))                                current method
 blend(0.5, mean(history), ema(900, quiet(0.6, history)))
 ```
 
-It has 14 operations: selection (`last`, `recent`), outlier and noise filters (`inlier`, `quiet`), temperature compensation (`temp_adjust`), estimators (`mean`, `median`, `trimmed`, `huber`, `weighted`, `ema`, `zero`) and `blend`. Text is parsed against this table with types, parameter limits and at most 12 operations. It is never run as code.
+The 16 operations include `history`, selection (`last`, `recent`), outlier and noise filters (`inlier`, `quiet`), temperature compensation (`temp_adjust`), estimators (`mean`, `median`, `trimmed`, `huber`, `weighted`, `ema`, `kalman`, `adaptive_kalman`, `zero`) and `blend`. The parser checks types, parameter limits and a maximum of 12 operations. It never executes model text as code.
+
+### Kalman candidate search
+
+The engineering agent's `develop_solution` tool includes a grid for both [random-walk estimators](../engineering/filters.py) even when all models are offline. Each axis has its own mean and shares a scalar variance. Under isotropic, independent sample noise, the variance of a window mean is estimated as `R = max(1e-18, scatter² / (axis_count × sample_count))`. Correlated samples can make this estimate optimistic. The first observation initializes the state and its variance R₀. Fixed Kalman keeps R₀. Adaptive Kalman uses each new window's R. No future observation updates the prediction.
+
+For `kalman(k, history)` and `adaptive_kalman(k, history)`, process variance is `Q = k × R₀ × elapsed_seconds / 20`. The grid tests k in 0.001, 0.01, 0.1, 1 and 10 within the ordinary budget. The parser allows 0.0001 through 100 for additional proposals and mutations. Only the relative scale is tuned. Identical error sequences may collapse into one candidate.
+
+When a full proposal provider is unavailable, a small model may choose one extra preset from development statistics. Invalid replies leave the grid intact. Python scores the candidates and freezes the winner before final evaluation. Run `python -m unittest -q tests.test_kalman` for synthetic checks.
 
 ## Order of work
 
@@ -49,8 +57,13 @@ The interval comes from a paired block bootstrap, because neighbouring errors ar
 ## Recording
 
 ```bash
-python3 -I -B rpi/pi_record.py --hours 8     # on the Pi, read-only, about 3 windows per minute
+python3 -I -B rpi/pi_record.py --hours 8 --cycle pilot-1 --phase A1 --mount "x forward, z up" --imu-id board-1   # on the Pi, read-only
 touch ~/physical_ai/recordings/STOP      # finish early, remove the file before the next recording
+python3 -I -B engineering/warmup.py recordings/imu-20261220T101500Z.jsonl --csv warmup.csv   # warm-up curve and sufficiency
 ```
 
 It keeps raw samples at about 50 Hz for 2.5 s every 20 s, and one 60 s record every 15 minutes. It stops at 24 MB, below 5 GB of free space, or at the time limit. It gives way to RAPTOR readers and to the assistant's own monitor.
+
+The header is the session manifest (schema 2): `session_id` (UTC time and six hex digits), `cycle_id`, `phase` (A1, B or A2), `source`, `imu_id`, `mount`, `horizon_s` (600 unless set), `schema_version` and `stationarity_checked: false`. The manifest arguments are optional and stay `null` when not given. `start_temp_c` is the mean IMU temperature of the first RECORDED window. Since the header is written before that window, it is `null` in the header and given in a `"kind": "start"` row after that window. `rpi.pi_record.manifest(path)` merges both. An older header without `schema_version` reads as schema 1 with the new fields `null`. Only the real sensor reader writes `REAL_SENSOR`, and any injected reader writes `SYNTHETIC`.
+
+`engineering/warmup.py` reads files, never the sensor. For each window it gives `utc`, `t_s` from the session start, `status`, `imu_temp_c`, `cpu_c` and `gap_s` from the previous window. A value that was not measured stays empty, never 0. The summary counts windows per minute and rejected windows by status. The sufficiency check runs `split(rows, horizon_s)` on the session and reports its reason when it fails. It also reports the usable windows, the untouched final windows and the targets per part against the 80, 20 and 20/10/20 limits. It computes no estimate or error, so the final windows stay locked. `physical_evidence` is true only for a sufficient `REAL_SENSOR` session.

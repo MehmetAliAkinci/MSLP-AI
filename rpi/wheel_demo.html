@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MSLP · Wheel advisory</title>
+<style>
+:root{color-scheme:dark;--bg:#101618;--surface:#192224;--line:#344244;--ink:#eff5ed;--muted:#b4c0bb;--mint:#a4eccd;--amber:#ffcf8a;--red:#ffaaa2;--mono:ui-monospace,monospace}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+.wrap{max-width:1240px;margin:auto;padding:0 24px 50px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:21px 0;border-bottom:1px solid var(--line)}header strong{color:var(--mint);letter-spacing:.13em}header span,small,.muted{color:var(--muted)}header strong+span{margin-left:12px}#connection{font:13px var(--mono)}
+.intro{margin:28px 0 21px}h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,44px);line-height:1.12;letter-spacing:-.04em}h2{font-size:19px}h3{font-size:15px}.intro p{color:var(--muted);margin-top:7px}
+.layout{display:grid;grid-template-columns:265px minmax(0,1fr);gap:17px}aside,main{display:grid;align-content:start;gap:14px}.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:17px;min-width:0}.row{display:flex;align-items:center;justify-content:space-between;gap:9px;flex-wrap:wrap}.pad{margin-top:12px}
+label{display:block;margin:14px 0 6px;color:var(--muted)}select,button{font:inherit;border-radius:8px;border:1px solid var(--line);padding:9px 10px;color:var(--ink);background:#11191b}select{width:100%}button{cursor:pointer}button:disabled{cursor:default;opacity:.47}button:focus-visible,summary:focus-visible,select:focus-visible{outline:2px solid var(--mint);outline-offset:2px}.primary{background:var(--mint);color:#10211a;border-color:var(--mint);font-weight:700}
+.actions{display:grid;gap:8px;margin-top:13px}.stage{border-left:2px solid var(--mint);padding:8px 0 8px 10px;min-height:44px;color:var(--muted);overflow-wrap:anywhere}
+#history{display:grid;gap:7px;margin-top:11px;max-height:390px;overflow:auto}#history button{text-align:left;padding:7px 10px}#history button[aria-current=true]{border-color:var(--mint)}
+.status{border:1px solid var(--line);border-radius:30px;padding:3px 9px;font:12px var(--mono);color:var(--mint)}.status.warning{color:var(--amber);border-color:#826b46}.status.critical{color:var(--red);border-color:#835958}
+.findings{color:var(--amber);padding-left:20px;margin-bottom:0}.findings:empty{display:none}canvas{display:block;width:100%;height:200px;margin-top:13px}.key{display:flex;gap:16px;flex-wrap:wrap;color:var(--muted);font-size:12px}.key b{color:var(--mint)}.key i{color:#ffcf8a;font-style:normal}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}.choice div{background:#121b1d;padding:9px 11px;border:1px solid var(--line);border-radius:8px}.choice b{display:block;margin-top:2px}
+.table-wrap{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;font-size:14px;white-space:nowrap}th,td{padding:8px;border-bottom:1px solid var(--line)}th{color:var(--muted);font-weight:600}td{font-variant-numeric:tabular-nums}td a{color:var(--mint)}
+details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}summary{cursor:pointer;color:var(--mint)}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#101618;padding:10px;border-radius:8px;font:12px/1.5 var(--mono);max-height:280px;overflow:auto}.model p{margin-top:8px}.model .status{color:var(--muted)}
+@media(max-width:750px){.wrap{padding:0 13px 28px}.layout{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}.card{padding:13px}header strong+span{margin-left:5px}}@media(max-width:465px){aside,.choice{grid-template-columns:1fr}}
+.feed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(160px,1fr);gap:16px;align-items:center;margin:14px 0}.viewfinder{aspect-ratio:4/3;background:#0b1011;border-radius:8px;display:grid;place-items:center;overflow:hidden}.viewfinder>*{grid-area:1/1}.viewfinder canvas{width:100%;height:auto;margin:0}.feed dl{margin:0}.feed dt{color:var(--muted);margin-top:6px}.feed dd{margin:0;font:600 17px var(--mono)}.camera-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.camera-actions label{margin:0}.feed [hidden]{display:none}.camera-actions input{accent-color:var(--mint)}
+@media(max-width:600px){.feed{grid-template-columns:1fr}.feed dl{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 12px}}
+.map-grid{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;margin:14px 0;max-width:670px}.map-cell{aspect-ratio:1.35;display:grid;place-items:center;border-radius:4px;background:#243133;color:var(--ink);font:700 clamp(8px,1.6vw,15px) var(--mono)}.map-cell.wall{background:#0d1415}.map-cell.route{background:#28775e}.map-cell.unselected{background:#345347}.map-cell.goal{outline:1px solid var(--mint);outline-offset:-2px}.map-cell.person{background:#825d2c}.map-cell.start{background:#466987}.route-list{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}.route-list span{border:1px solid var(--line);padding:5px 8px;border-radius:6px}.route-list .chosen{color:var(--mint);border-color:var(--mint)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><div><strong>MSLP</strong><span>Wheel advisory</span></div><div id="connection" role="status">Connecting</div></header>
+<div class="intro"><h1>Wheel response monitor</h1><p>Compare yaw evidence, see Qwen’s assessment, and replay how experience changes the next choice.</p></div>
+<div class="layout">
+<aside>
+<section class="card"><h2>Run analysis</h2>
+<label for="case">Observation</label><select id="case" aria-label="Observation"></select>
+<div class="actions"><button class="primary" id="qwen" disabled>Analyze with Qwen</button><button id="rules" disabled>Replay with rules</button></div>
+<p class="stage pad" id="stage" role="status">Connecting to the Pi…</p>
+<small id="sequence">Run A1, then B, then A2 to compare remembered and empty histories.</small>
+</section>
+<section class="card"><h2>Decision log</h2><div id="history"><small>Waiting for a saved run.</small></div></section>
+</aside>
+<main>
+<section class="card" id="camera-panel" hidden>
+<div class="row"><h2>Robot camera</h2><span class="status">OV5647 · live on demand</span></div>
+<div class="feed"><div class="viewfinder"><canvas id="video" width="320" height="240" role="img" aria-label="Live robot camera with optional scene detail overlay" hidden></canvas><small id="camera-placeholder">Preview paused</small></div>
+<div><h3>Frame measurements</h3><dl>
+<dt>Brightness · 0–255</dt><dd id="brightness">—</dd>
+<dt>Contrast · luma σ</dt><dd id="contrast">—</dd>
+<dt>Strong edges</dt><dd id="edges">—</dd>
+<dt>Changed since last frame</dt><dd id="changed">—</dd></dl></div></div>
+<div class="camera-actions"><button id="preview">Start camera</button><button id="analyze-frame" class="primary" disabled>Analyze this frame</button><button id="scan-person" disabled>Find person in frame</button><label><input type="checkbox" id="overlay"> Highlight detail</label></div>
+<p class="muted pad" id="camera-state" role="status">Start the preview to see the robot’s view.</p>
+<small>Highlighted tiles contain strong brightness transitions. Analyze this frame sends its measurements and a fresh IMU reading to Qwen.</small>
+</section>
+<section class="card" id="mission" hidden>
+<div class="row"><h2 id="mission-title"></h2><span id="mission-source" class="status"></span></div>
+<div class="map-grid" id="map" role="img" aria-label="Simulation grid with walls, robot, person, and observation routes"></div>
+<div class="route-list" id="routes"></div><p class="muted" id="mission-note"></p>
+</section>
+<section class="card" id="empty"><h2>No analysis selected</h2><p class="muted pad">Choose an observation to see yaw evidence, the assessment, and strategy scores.</p></section>
+<div id="result" hidden>
+<section class="card"><div class="row"><h2 id="case-title"></h2><span class="status" id="label"></span></div>
+<p class="muted pad" id="reason"></p><ul class="findings" id="warnings"></ul>
+<div id="yaw" hidden><canvas id="plot" role="img" aria-label="Measured and expected yaw rate over time"></canvas><div class="key"><span><b>━</b> IMU yaw</span><span><i>╌</i> Expected yaw</span><span id="accumulation"></span></div></div>
+<details id="evidence-box"><summary>Observation data</summary><pre id="evidence"></pre></details></section>
+<section class="card pad" id="strategy"><div class="row"><h2>Strategy ranking</h2><small>Simulated candidates and outcomes</small></div>
+<div class="choice"><div><small>With prior cases</small><b id="remembered"></b></div><div><small>With empty history</small><b id="baseline"></b></div></div>
+<div class="table-wrap pad"><table><thead><tr><th>Feasible strategy</th><th>Before</th><th>After</th><th>Final distance</th><th>Outcome</th><th>Evidence runs</th></tr></thead><tbody id="ranking"></tbody></table></div>
+<p id="strategy-note" class="muted pad"></p></section>
+<section class="card pad" id="joint" hidden>
+<div class="row"><h2>Sensor agreement</h2><span class="status" id="fault-status"></span></div>
+<p class="pad muted" id="fault-note"></p>
+<div class="table-wrap pad"><table><thead><tr><th>Window</th><th>IMU</th><th>Camera</th><th>Encoders</th><th>Camera trust</th><th>Event</th></tr></thead><tbody id="fault-trace"></tbody></table></div>
+<div id="motion-summary" hidden class="pad"><h3>Simulated locked-wheel recovery</h3>
+<div class="table-wrap pad"><table><thead><tr><th>Comparison</th><th>First strategy</th><th>Attempts</th><th>Final distance</th><th>Outcome</th></tr></thead><tbody id="motion-arms"></tbody></table></div>
+<p class="pad muted" id="motion-note"></p></div>
+</section>
+<section class="card pad model"><div class="row"><h2>Advisory inference</h2><span id="model" class="status"></span></div><p id="input-frame" class="muted" hidden></p><p id="decision"></p><p class="muted" id="next"></p>
+<details><summary>Run timeline</summary><pre id="events"></pre></details>
+<details><summary>System instructions and model input</summary><pre id="prompt"></pre></details>
+<details><summary>Model output</summary><pre id="response"></pre></details></section>
+</div>
+</main>
+</div></div>
+<script>
+"use strict";
+const byId = id => document.getElementById(id);
+const labels = {short_arc:"Short arc",target_arc:"Target-aware arc",observe_again:"Observe and re-estimate"};
+const classify = status => (status || "").replaceAll("_", " ");
+const number = (n, digits = 2) => n == null ? "—" : n.toFixed(digits);
+function element(tag, text) {const el = document.createElement(tag); el.textContent = text; return el;}
+let selected = null, requested = false, snapshot, plotted = [], signature;
+const caseMenu = byId("case");
+function chart() {
+    if (!plotted.length || byId("yaw").hidden || byId("result").hidden) return;
+    const canvas = byId("plot"), ctx = canvas.getContext("2d");
+    const width = canvas.clientWidth, height = canvas.clientHeight, scale = window.devicePixelRatio || 1;
+    if (width < 100) return;
+    canvas.width = width * scale;
+    canvas.height = height * scale;
+    ctx.scale(scale, scale);
+    const left = 42, top = 22, bottom = height - 30, right = width - 14;
+    const values = plotted.flatMap(row => [row.gyro_z_rad_s, row.expected_yaw_rad_s]).filter(Number.isFinite);
+    const bound = Math.max(.1, ...values.map(Math.abs)) * 1.15;
+    const start = plotted[0].t_s, span = Math.max(1, plotted.at(-1).t_s - start);
+    const x = t => left + (t - start) / span * (right - left);
+    const y = v => bottom - (v + bound) / (2 * bound) * (bottom - top);
+    ctx.font = "11px monospace";
+    ctx.fillStyle = "#b4c0bb";
+    ctx.fillText("rad/s", left, 13);
+    ctx.fillText("Time (s)", right - 56, 13);
+    for (const v of [-bound, 0, bound]) {
+        ctx.strokeStyle = "#405352"; ctx.beginPath(); ctx.moveTo(left, y(v)); ctx.lineTo(right, y(v)); ctx.stroke();
+        ctx.fillText(number(v), 0, y(v) + 4);
+    }
+    for (const row of plotted) ctx.fillText(number(row.t_s, 0), x(row.t_s) - 4, height - 12);
+    for (const [name, color, dash] of [["expected_yaw_rad_s", "#ffcf8a", [5, 5]], ["gyro_z_rad_s", "#a4eccd", []]]) {
+        ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash); ctx.beginPath();
+        let linked = false;
+        for (const row of plotted) {
+            if (!Number.isFinite(row[name])) {linked = false; continue;}
+            if (linked) ctx.lineTo(x(row.t_s), y(row[name])); else ctx.moveTo(x(row.t_s), y(row[name]));
+            linked = true;
+        }
+        ctx.stroke();
+        for (const row of plotted) if (Number.isFinite(row[name])) ctx.fillRect(x(row.t_s)-2, y(row[name])-2, 4, 4);
+    }
+}
+new ResizeObserver(chart).observe(byId("plot"));
+function renderMission(run) {
+    const mission = run?.mission;
+    byId("mission").hidden = !mission;
+    if (!mission) return;
+    byId("mission-source").textContent = mission.source;
+    byId("map").hidden = !mission.grid;
+    byId("map").style.display = mission.grid ? "" : "none";
+    byId("map").replaceChildren();
+    byId("routes").replaceChildren();
+    if (!mission.grid) {
+        byId("mission-title").textContent = "Person search";
+        byId("mission-note").textContent = mission.status !== "ok" ? "Detector unavailable. Try a fresh scan."
+            : mission.boxes.length ? mission.boxes.length + " possible person detection(s). Verify the highlighted frame."
+            : "No candidate in this frame. Try a full-body view in good light.";
+        if (mission.frame_id === frozenFrame) {
+            ctx.putImageData(imageData, 0, 0);
+            ctx.strokeStyle = "#ffcf8a"; ctx.fillStyle = "#ffcf8a"; ctx.lineWidth = 2;
+            ctx.font = "bold 11px monospace";
+            for (const hit of mission.boxes) {
+                const [x,y,w,h] = hit.box;
+                ctx.strokeRect(x,y,w,h);
+                ctx.fillText("Possible person", x, Math.max(12,y-3));
+            }
+        }
+        return;
+    }
+    byId("mission-title").textContent = "Person search route preview";
+    const chosen = run.decision?.next_check;
+    const paths = Object.entries(mission.routes);
+    const marked = new Set(mission.routes[chosen]?.path.map(cell => cell.join(",")) || []);
+    const possible = new Set(paths.flatMap(([,route]) => route.path.map(cell => cell.join(","))));
+    const endpoints = Object.entries(mission.viewpoints);
+    for (const [y, row] of mission.grid.entries()) for (const [x, tile] of [...row].entries()) {
+        const key = x + "," + y;
+        const point = endpoints.find(([, cell]) => cell.join(",") === key);
+        const piece = element("div", key === mission.start.join(",") ? "R" : key === mission.person.join(",") ? "P"
+            : point ? (point[0] === "wide_view" ? "N" : "S") : "");
+        piece.className = "map-cell";
+        if (tile === "#") piece.classList.add("wall");
+        if (possible.has(key)) piece.classList.add(marked.has(key) ? "route" : "unselected");
+        if (point) piece.classList.add("goal");
+        if (piece.textContent === "R") piece.classList.add("start");
+        if (piece.textContent === "P") piece.classList.add("person");
+        byId("map").append(piece);
+    }
+    for (const [id, route] of paths) {
+        const chip = element("span", (id === "wide_view" ? "North" : "South") + " · " + route.steps + " steps · " + route.view + " view");
+        if (id === chosen) chip.className = "chosen";
+        byId("routes").append(chip);
+    }
+    byId("mission-note").textContent = (paths.length ? "R Robot · P Person · N North viewpoint · S South viewpoint. "
+        : "No reachable observation point. ") + "Simulated map. No motion is sent to the robot.";
+}
+function fillTable(id, rows) {
+    byId(id).replaceChildren(...rows.map(values => {
+        const row = document.createElement("tr");
+        for (const value of values) row.append(element("td", value));
+        return row;
+    }));
+}
+function renderJoint(joint) {
+    byId("joint").hidden = !joint;
+    if (!joint) return;
+    const {latest, trace, flow} = joint.fault;
+    byId("fault-status").textContent = classify(latest.status);
+    const subject = latest.suspected_sensor || latest.suspected_side;
+    const lastFlow = flow.at(-1);
+    byId("fault-note").textContent = (subject ? "Inspect " + subject + ". " : "") +
+        "Latest background flow " + (lastFlow.dx_px == null ? "unavailable" : number(lastFlow.dx_px, 1) + " px") +
+        " · " + lastFlow.inliers + " matching features.";
+    const vote = value => value === 1 ? "Left" : value === -1 ? "Right" : value === 0 ? "Still" : "—";
+    fillTable("fault-trace", trace.map(row => [
+        number(row.t_s, 3) + " s", vote(row.votes.imu), vote(row.votes.camera), vote(row.votes.encoders),
+        number(row.trust.camera), row.event || classify(row.status)
+    ]));
+    const motion = joint.motion;
+    byId("motion-summary").hidden = !motion;
+    if (!motion) return;
+    const comparisons = {fixed:"Fixed strategy", cold:"Without memory", warm:"With memory"};
+    fillTable("motion-arms", Object.entries(motion.A2).map(([name, result]) => [
+        comparisons[name], labels[result.first] || "Re-estimate", result.attempts,
+        number(result.distance_m, 3) + " m", result.reached ? "Reached" : "Missed"
+    ]));
+    byId("motion-note").textContent = "Same simulated A2 target for each comparison. Control target " +
+        motion.unreachable + " under the locked-wheel model.";
+}
+function display(run) {
+    renderMission(run);
+    byId("empty").hidden = Boolean(run);
+    byId("result").hidden = !run;
+    if (!run) return;
+    byId("case-title").textContent = run.label || run.case_id;
+    byId("label").textContent = run.source?.startsWith("synthetic") ? "Synthetic replay" : run.source || classify(run.status);
+    renderJoint(run.joint);
+    byId("strategy").hidden = Boolean(run.mission || run.joint);
+    const evidence = run.evidence || {};
+    byId("reason").textContent = evidence.reason || run.error || "First choice saved. Analysis underway or interrupted.";
+    byId("warnings").replaceChildren(...(evidence.warnings || []).filter(warning => warning !== evidence.reason)
+        .map(warning => element("li", warning)));
+    plotted = evidence.windows || [];
+    byId("yaw").hidden = !plotted.length;
+    byId("accumulation").textContent = evidence.accumulated_yaw_deg == null ? "No command reference" :
+        "Accumulated yaw residual " + number(evidence.accumulated_yaw_deg) + "°";
+    byId("evidence").textContent = JSON.stringify(run.hardware || evidence, null, 2);
+    byId("remembered").textContent = labels[run.selected_before] || "No feasible ranking";
+    byId("baseline").textContent = labels[run.without_history] || "—";
+    const rows = (run.ranking || []).map(item => {
+        const outcome = (run.outcomes || []).find(entry => entry.method === item.method);
+        const row = document.createElement("tr");
+        for (const value of [labels[item.method], number(item.weight), number(run.weights_after?.[item.method]),
+            outcome ? number(outcome.final_m) + " m" : "—",
+            outcome ? outcome.violation ? "Limit exceeded" : outcome.reached ? "Reached" : "Missed" : "Untested"]) {
+            row.append(element("td", value));
+        }
+        const prior = element("td", item.evidence_ids.length ? item.evidence_ids.map(id => "#" + id).join(", ") : "—");
+        row.append(prior);
+        return row;
+    });
+    byId("ranking").replaceChildren(...rows);
+    byId("strategy-note").textContent = !rows.length
+        ? "Ranking requires corroborated turning evidence and feasible strategies."
+        : run.case_id === "a2" ? "A2 compares first picks using fixed fixture outcomes. Evaluation leaves memory unchanged."
+        : (run.outcomes || []).some(outcome => outcome.learned) ? "Completed A1 or B results updated this context once."
+        : "This run added no new score updates.";
+    const frame = run.hardware?.camera;
+    byId("input-frame").hidden = !frame?.frame_id;
+    byId("input-frame").textContent = frame?.frame_id ? "Analyzed frame " + frame.frame_id + " · brightness " + frame.luma_mean + " · contrast " + frame.luma_std + " · strong edges " + frame.edge_pct + "%" : "";
+    const model = run.model || {};
+    byId("model").textContent = model.name ? model.name + " · " + model.status + " · " + number(model.elapsed_s, 1) + " s"
+        : model.status === "unavailable" ? "Rules fallback" : model.status === "disabled" ? "Rules only" : classify(run.status);
+    byId("decision").textContent = run.decision ? classify(run.decision.assessment) : run.error || "";
+    byId("next").textContent = run.next_check || "";
+    byId("events").textContent = (run.events || []).map(event =>
+        new Date(event.utc).toLocaleTimeString() + "  " + event.message).join("\n") || "Timeline unavailable for this run.";
+    byId("prompt").textContent = (run.request?.messages || []).map(message => message.role.toUpperCase() + "\n" + message.content).join("\n\n");
+    byId("response").textContent = model.raw == null ? model.error || "No model response on this run."
+        : JSON.stringify(model.raw, null, 2);
+    requestAnimationFrame(chart);
+}
+function render(state) {
+    snapshot = state;
+    byId("connection").textContent = state.host + " · connected";
+    byId("camera-panel").hidden = !state.cases.live;
+    if (!caseMenu.options.length) {
+        for (const [id, title] of Object.entries(state.cases)) if (id !== "search_live") caseMenu.add(new Option(title, id));
+    }
+    if (!requested) byId("stage").textContent = state.active?.stage || "Ready";
+    const busy = requested || Boolean(state.active);
+    byId("qwen").disabled = busy || !state.model_enabled;
+    byId("rules").disabled = busy;
+    updateFrameButton();
+    const marker = JSON.stringify(state.runs.map(run => [run.id, run.status]));
+    const run = state.runs.find(entry => entry.id === selected) || state.runs[0];
+    if (marker === signature) return;
+    signature = marker;
+    byId("history").replaceChildren(...state.runs.map(entry => {
+        const button = element("button", "#" + entry.id + "  " + (entry.label || entry.case_id));
+        button.setAttribute("aria-current", String(entry.id === run?.id));
+        button.onclick = () => {selected = entry.id; signature = null; render(snapshot);};
+        return button;
+    }));
+    if (!state.runs.length) byId("history").append(element("small", "Waiting for a saved run."));
+    display(run);
+}
+async function poll() {
+    try {
+        const reply = await fetch("/api/state", {cache:"no-store", signal:AbortSignal.timeout(4000)});
+        if (!reply.ok) throw Error();
+        render(await reply.json());
+    } catch {
+        byId("connection").textContent = "SSH tunnel disconnected";
+        byId("stage").textContent = "Reconnect the SSH tunnel to run another analysis.";
+        byId("rules").disabled = true; byId("qwen").disabled = true;
+    }
+    setTimeout(poll, 1350);
+}
+async function run(mode, frameId = null, scenario = caseMenu.value) {
+    requested = true;
+    updateFrameButton();
+    byId("qwen").disabled = true;
+    byId("rules").disabled = true;
+    byId("stage").textContent = "Submitting observation…";
+    try {
+        const headers = {"X-Scenario":scenario, "X-Inference":mode};
+        if (frameId) headers["X-Frame"] = frameId;
+        const reply = await fetch("/api/run", {method:"POST", headers,
+            signal:AbortSignal.timeout(5000)});
+        if (!reply.ok) throw Error(await reply.text());
+        selected = null; signature = null;
+        byId("stage").textContent = "Waiting for the Pi…";
+    } catch (error) {
+        byId("stage").textContent = error.message;
+        if (frameId) byId("camera-state").textContent = error.message;
+    } finally {
+        requested = false;
+    }
+}
+let feed = null, shownFrame = null, frozenFrame = null;
+const video = byId("video"), ctx = video.getContext("2d");
+const width = video.width, height = video.height, area = width * height;
+const imageData = ctx.createImageData(width, height);
+function updateFrameButton() {
+    const unavailable = !shownFrame || !snapshot?.model_enabled || requested || Boolean(snapshot?.active);
+    byId("analyze-frame").disabled = unavailable;
+    byId("scan-person").disabled = unavailable;
+}
+function paint(bytes, meta) {
+    if (bytes.length !== area * 1.5) throw Error("Incomplete preview frame.");
+    const rgba = imageData.data;
+    for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+            const pos = y * width + x, uv = (y >> 1) * (width >> 1) + (x >> 1);
+            const luma = 1.164 * (bytes[pos] - 16), u = bytes[area + uv] - 128, v = bytes[area * 1.25 + uv] - 128;
+            rgba[4*pos] = luma + 1.596*v;
+            rgba[4*pos+1] = luma - .392*u - .813*v;
+            rgba[4*pos+2] = luma + 2.017*u;
+            rgba[4*pos+3] = 255;
+        }
+    }
+    ctx.putImageData(imageData, 0, 0);
+    if (byId("overlay").checked) meta.tiles.forEach((pct, i) => {
+        if (pct < 8) return;
+        ctx.strokeStyle = "#a4eccd";
+        ctx.strokeRect((i%4)*width/4+1, Math.floor(i/4)*height/4+1, width/4-2, height/4-2);
+    });
+    const f = meta.features;
+    byId("brightness").textContent = f.luma_mean;
+    byId("contrast").textContent = f.luma_std + (f.low_contrast ? " · low" : "");
+    byId("edges").textContent = f.edge_pct + "%";
+    byId("changed").textContent = f.changed_pct == null ? "First frame" : f.changed_pct + "%";
+    byId("camera-state").textContent = "Live frame · " + f.frame_id;
+    video.hidden = false; byId("camera-placeholder").hidden = true;
+    shownFrame = f.frame_id;
+    updateFrameButton();
+}
+function stopFeed(message) {
+    feed?.abort(); feed = null; shownFrame = null; frozenFrame = null;
+    byId("preview").textContent = "Start camera";
+    video.hidden = true; byId("camera-placeholder").hidden = false;
+    for (const id of ["brightness","contrast","edges","changed"]) byId(id).textContent = "—";
+    byId("camera-state").textContent = message;
+    updateFrameButton();
+}
+async function nextFrame(controller) {
+    try {
+        const reply = await fetch("/api/camera/frame", {method:"POST", signal:AbortSignal.any([controller.signal, AbortSignal.timeout(18000)])});
+        if (!reply.ok) throw Error(await reply.text());
+        const bytes = new Uint8Array(await reply.arrayBuffer());
+        if (controller !== feed) return;
+        paint(bytes, JSON.parse(reply.headers.get("X-Frame-Meta")));
+        setTimeout(() => {if (feed === controller) nextFrame(controller);}, 220);
+    } catch (error) {
+        if (controller === feed) stopFeed("Preview stopped. " + error.message);
+    }
+}
+byId("preview").onclick = () => {
+    if (feed) return stopFeed("Preview paused.");
+    frozenFrame = null;
+    feed = new AbortController();
+    byId("preview").textContent = "Stop camera"; byId("camera-state").textContent = "Opening the Pi camera…";
+    nextFrame(feed);
+};
+document.addEventListener("visibilitychange", () => {if (document.hidden && feed) stopFeed("Preview paused while the tab was hidden.");});
+byId("analyze-frame").onclick = () => {
+    if (!shownFrame) return;
+    caseMenu.value = "live";
+    run("qwen", shownFrame);
+};
+byId("scan-person").onclick = () => {
+    if (!shownFrame) return;
+    frozenFrame = shownFrame;
+    feed?.abort(); feed = null; shownFrame = null;
+    byId("preview").textContent = "Resume camera";
+    byId("camera-state").textContent = "Frozen for person scan · " + frozenFrame;
+    run("qwen", frozenFrame, "search_live");
+};
+byId("qwen").onclick = () => run("qwen");
+byId("rules").onclick = () => run("rules");
+poll();
+</script>
+</body>
+</html>

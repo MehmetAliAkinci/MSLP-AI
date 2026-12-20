@@ -135,9 +135,10 @@ class AgentTests(unittest.TestCase):
     def test_cycles_wait_for_the_cpu_to_cool(self):
         temps = [81, 75, 67] + [60] * 99
         agent = self.agent(FakeLLM(), metrics=lambda: {"MemAvailable_KiB": 2 << 20, "temp_C": temps.pop(0)})
-        with patch("rpi.pi_physical_agent.time.sleep") as sleep:
+        with patch.object(pa, "time", wraps=pa.time) as clock:
+            clock.sleep.return_value = None
             self.assertEqual([r["outcome"] for r in pa.cycles(agent, 2)], ["ANSWERED"] * 2)
-        self.assertEqual(sleep.call_count, 3)  # two cooling checks, one pause between cycles
+        self.assertEqual(clock.sleep.call_count, 3)  # two cooling checks, one pause between cycles
 
     def test_missing_evidence_is_not_reported_as_answered(self):
         def broken():

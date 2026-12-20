@@ -136,7 +136,7 @@ class PairedPC(Provider):
 
 class OnDemandPi(Provider):
     """The assistant's existing llama.cpp loader. It loads a cached model for one request and unloads it."""
-    location, capability, expected_s = "Raspberry Pi", 1, {"propose": 240, "interpret": 85}
+    location, capability, expected_s = "Raspberry Pi", 1, {"propose": 240, "interpret": 85, "filter_hint": 85}
 
     def __init__(self, llm, tier):
         self.llm, self.tier, self.name = llm, tier, "Qwen3 on demand"
@@ -157,7 +157,7 @@ class Router:
     """Choose a provider from readiness, capability and expected time. Rules are the last resort, never an error."""
 
     # task: (needed capability, longest useful time in s)
-    TASKS = {"interpret": (1, 180), "propose": (2, 120)}
+    TASKS = {"interpret": (1, 180), "propose": (2, 120), "filter_hint": (1, 120), "motion_hint": (1, 120)}
 
     def __init__(self, providers, store=None):
         self.providers, self.store = list(providers), store

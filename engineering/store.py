@@ -13,6 +13,9 @@ CREATE TABLE IF NOT EXISTS findings(id INTEGER PRIMARY KEY, utc TEXT, kind TEXT,
 CREATE TABLE IF NOT EXISTS model_calls(id INTEGER PRIMARY KEY, utc TEXT, goal_id INTEGER, task TEXT, provider TEXT, location TEXT,
   ok INTEGER, latency_s REAL, detail TEXT);
 CREATE TABLE IF NOT EXISTS final_tests(id INTEGER PRIMARY KEY, quantity TEXT, source TEXT, first REAL, last REAL, experiment_id INTEGER);
+CREATE TABLE IF NOT EXISTS estimator_trials(
+  context TEXT, solution TEXT, first REAL, last REAL, verdict TEXT, experiment_id INTEGER,
+  PRIMARY KEY(context, solution, first, last));
 """
 
 
@@ -98,16 +101,49 @@ class Store:
         """Store a finding once. The same statement for the same hardware is refreshed, not repeated."""
         profile = dump(profile)
         with self.db:
-            self.db.execute("DELETE FROM findings WHERE kind=? AND quantity IS ? AND profile=? AND statement=?",
-                            (kind, quantity, profile, statement))
+            self.db.execute("DELETE FROM findings WHERE kind=? AND quantity IS ? AND profile=? AND statement=? "
+                            "AND json_extract(conditions,'$.source') IS ?",
+                            (kind, quantity, profile, statement, conditions.get("source")))
         return self._insert("findings", utc=utc(), kind=kind, quantity=quantity, profile=profile, statement=statement,
                             validated=int(validated), conditions=conditions, evidence=evidence, experiment_id=experiment_id)
 
-    def withdraw(self, quantity, profile, solution):
+    def withdraw(self, quantity, profile, solution, conditions=None):
         """A later test did not confirm this solution, so it is no longer offered as a tested result."""
         with self.db:
-            self.db.execute("UPDATE findings SET validated=0, kind='withdrawn' WHERE kind='solution' AND quantity=? AND profile=? "
-                            "AND json_extract(evidence,'$.solution')=?", (quantity, dump(profile), solution))
+            sql = ("UPDATE findings SET validated=0, kind='withdrawn' WHERE kind='solution' AND quantity=? AND profile=? "
+                   "AND json_extract(evidence,'$.solution')=?")
+            args = [quantity, dump(profile), solution]
+            if conditions is not None:
+                sql += " AND json_extract(conditions,'$.source')=? AND json_extract(conditions,'$.horizon_s')=?"
+                args.extend([conditions["source"], conditions["horizon_s"]])
+            self.db.execute(sql, args)
+
+    @staticmethod
+    def trial_context(quantity, profile, source, horizon):
+        return json.dumps([1, quantity, profile, source, float(horizon)], sort_keys=True)
+
+    def record_trial(self, quantity, outcome, experiment):
+        key = self.trial_context(quantity, outcome["profile"], outcome["source"], outcome["horizon_s"])
+        first, last = outcome["period"]
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO estimator_trials VALUES(?,?,?,?,?,?)",
+                            (key, outcome["winner"], first, last, outcome["verdict"], experiment))
+
+    def preferences(self, quantity, profile, source, horizon, before):
+        """Only completed, earlier tests. Overlapping windows cannot earn a second vote."""
+        key = self.trial_context(quantity, profile, source, horizon)
+        scores = {}
+        for row in self.db.execute("SELECT * FROM estimator_trials WHERE context=? AND last<? ORDER BY last,first",
+                                   (key, before)):
+            entry = scores.setdefault(row["solution"], dict(score=.5, trials=0))
+            if row["first"] <= entry.get("last", float("-inf")):
+                continue
+            reward = {"IMPROVED": 1., "REGRESSION": 0.}.get(row["verdict"])
+            if reward is not None:
+                entry["score"] += .2 * (reward - entry["score"])
+            entry.update(last=row["last"], trials=entry["trials"] + 1,
+                         experiment=row["experiment_id"], verdict=row["verdict"])
+        return scores
 
     def recall(self, quantity=None, profile=None, kind=None, limit=20):
         """Findings with a note on whether they still apply to this hardware profile."""
