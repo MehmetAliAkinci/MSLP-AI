@@ -158,8 +158,8 @@ pre {white-space: pre-wrap; overflow-wrap: anywhere; background: #0b1320; paddin
 <main>
 <section id="drive-preview" class="card" hidden>
 <div class="row"><h2>Prompt drive preview</h2><span class="status">Simulation</span></div>
-<p class="muted">Enter a single instruction such as “start motion”, “turn right”, “turn left” or “stop”.</p>
-<form class="drive-form" id="drive-form"><input id="drive-prompt" maxlength="120" required aria-label="Motion instruction" placeholder="Start motion"><button type="submit" id="drive-submit" class="primary">Preview motion</button></form>
+<p class="muted">Enter a single instruction such as “go front”, “go back”, “turn right”, “turn left”, “start”, or “stop”.</p>
+<form class="drive-form" id="drive-form"><input id="drive-prompt" maxlength="120" required aria-label="Motion instruction" placeholder="Go front"><button type="submit" id="drive-submit" class="primary">Preview motion</button></form>
 <canvas id="drive-plot" width="640" height="210" role="img" aria-label="Simulated rover path and heading"></canvas>
 <p id="drive-status" role="status">Waiting for a motion prompt.</p>
 </section>

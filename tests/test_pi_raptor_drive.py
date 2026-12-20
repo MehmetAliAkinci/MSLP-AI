@@ -37,8 +37,11 @@ class RaptorDriveTests(unittest.TestCase):
             drive.pulse(port, "forward")
         self.assertEqual(port.writes, [])
 
-    def test_pulses_stop_and_recheck_forwards_and_turns(self):
-        for intent, expected in (("forward", b"I 30\n"), ("left", b"L 60\n"), ("right", b"R 60\n")):
+    def test_each_movement_pulse_stops_and_rechecks_telemetry(self):
+        for prompt, expected in (("go front", b"I 30\n"), ("start", b"I 30\n"), ("go back", b"G 30\n"),
+                                 ("turn left", b"L 60\n"), ("turn right", b"R 60\n")):
+            intent, source = drive.interpret(prompt, use_model=False)
+            self.assertEqual(source, "Rules")
             with self.subTest(intent=intent):
                 port, waits = FakePort(), []
                 self.assertTrue(drive.pulse(port, intent, wait=waits.append).idle())

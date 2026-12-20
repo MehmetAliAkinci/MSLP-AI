@@ -14,7 +14,12 @@ PORT = "/dev/serial/by-id/usb-Silicon_Labs_CP2102_USB_to_UART_Bridge_Controller_
 BAUD = 115200
 HEARTBEAT_S = .25
 PULSE_TICKS = 2
-COMMANDS = {"forward": b"I 30\n", "left": b"L 60\n", "right": b"R 60\n"}
+COMMANDS = {
+    "forward": b"I 30\n",
+    "backward": b"G 30\n",
+    "left": b"L 60\n",
+    "right": b"R 60\n",
+}
 STOP = b"S\n"
 NUM = rb"(-?\d+(?:\.\d+)?)"
 # Test 9 v2 reports two wheel target/measured pairs and unwrapped "donus" and "yol" fields.
@@ -120,7 +125,7 @@ def interpret(prompt, use_model):
 
 
 def interactive(port, use_model):
-    print("One short pulse per command. Use forward, left, right, stop, or quit.")
+    print("One short pulse per command. Use go front, go back, start, stop, turn left, turn right, or quit.")
     while True:
         prompt = input("RAPTOR> ").strip()
         if prompt.lower() in ("quit", "exit"):

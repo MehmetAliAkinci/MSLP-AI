@@ -4,9 +4,11 @@ import re
 
 from .motion import advance
 
-ACTIONS = ("forward", "left", "right", "stop", "unsupported")
+ACTIONS = ("forward", "backward", "left", "right", "stop", "unsupported")
 ALIASES = {
-    "forward": {"forward", "move forward", "start", "start motion", "start action", "go forward"},
+    "forward": {"forward", "move forward", "start", "start motion", "start action", "go forward", "go front"},
+    "backward": {"back", "backward", "backwards", "reverse", "go back", "go backward", "go backwards",
+                 "move back", "move backward", "move backwards"},
     "left": {"left", "turn left", "rotate left"},
     "right": {"right", "turn right", "rotate right"},
     "stop": {"stop", "stop motion", "halt", "stop action"},
@@ -14,7 +16,7 @@ ALIASES = {
 SCHEMA = {"type": "object", "additionalProperties": False, "required": ["intent"],
           "properties": {"intent": {"type": "string", "enum": list(ACTIONS)}}}
 PROMPT = (
-    "Classify a single operator request for a robot drive simulator. Use forward, left, right or stop. "
+    "Classify a single operator request for a robot drive simulator. Use forward, backward, left, right, or stop. "
     "For compound, conditional, negative, conflicting or ambiguous requests use unsupported. "
     "Only classify the intent. Return the intent in JSON."
 )
@@ -36,12 +38,13 @@ class DrivePreview:
     def step(self, intent, source, prompt):
         if intent not in ACTIONS:
             raise ValueError("Unsupported intent")
-        if intent == "forward":
-            self.pose = advance(self.pose, SPEED_M_S, SPEED_M_S, TRACK_M, 1.)
+        if intent in ("forward", "backward"):
+            speed = SPEED_M_S if intent == "forward" else -SPEED_M_S
+            self.pose = advance(self.pose, speed, speed, TRACK_M, 1.)
         elif intent in ("left", "right"):
             speed = SPEED_M_S if intent == "left" else -SPEED_M_S
             self.pose = advance(self.pose, -speed, speed, TRACK_M, math.pi / 4)
-        if intent in ("forward", "left", "right"):
+        if intent in ("forward", "backward", "left", "right"):
             self.trace = [*self.trace[-63:], self.pose]
         self.last = {"intent": intent, "via": source, "prompt": prompt}
 
