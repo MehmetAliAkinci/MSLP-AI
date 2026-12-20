@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 
-from engineering import joint_replay, motion_learning, plasticity, search_mission, wheel_cases
+from engineering import drive_preview, joint_replay, motion_learning, plasticity, search_mission, wheel_cases
 from engineering.providers import OpenAICompatible
 from engineering.wheel_perception import analyze
 
@@ -234,14 +234,16 @@ def pi_inference(messages, schema, stage, *, preferred="0.6"):
 
 
 class Demo:
-    def __init__(self, store, infer=None, live=False):
+    def __init__(self, store, infer=None, live=False, drive=False):
         self.store, self.infer, self.live = store, infer, live
         self.lock = threading.Lock()
         self.active = None
         self.preview = Preview() if live else None
+        self.drive = drive_preview.DrivePreview() if drive else None
 
     def snapshot(self):
         with self.lock:
+            drive = self.drive.snapshot() if self.drive is not None else None
             active = {**self.active, "events": list(self.active["events"])} if self.active else None
         cases = {**wheel_cases.CASES, **search_mission.CASES}
         if joint_replay.vision_available():
@@ -250,7 +252,7 @@ class Demo:
             cases["live"] = "Live · Pi sensor snapshot"
             cases["search_live"] = "Live · Scan for a person"
         return {"host": socket.gethostname(), "cases": cases, "active": active,
-                "model_enabled": self.infer is not None, "runs": self.store.recent()}
+                "model_enabled": self.infer is not None, "runs": self.store.recent(), "drive": drive}
 
     def submit(self, case, use_model, selected_frame=None):
         if case in joint_replay.CASES:
@@ -259,14 +261,39 @@ class Demo:
         elif case not in wheel_cases.CASES and case not in search_mission.CASES and not (
                 self.live and (case == "live" or (case == "search_live" and selected_frame))):
             return False
+        return self.start(case, self.run, case, use_model, selected_frame)
+
+    def submit_drive(self, prompt):
+        return self.drive is not None and self.start("drive_preview", self.run_drive, prompt)
+
+    def start(self, case, handler, *args):
         with self.lock:
             if self.active:
                 return False
             started = utc()
             self.active = {"case_id": case, "stage": "Queued", "started": started,
                            "events": [{"utc": started, "message": "Queued"}]}
-        threading.Thread(target=self.run, args=(case, use_model, selected_frame), daemon=False).start()
+        threading.Thread(target=handler, args=args, daemon=False).start()
         return True
+
+    def run_drive(self, prompt):
+        try:
+            intent = drive_preview.known_intent(prompt)
+            source = "Rules"
+            if intent is None and self.infer:
+                try:
+                    messages = [{"role": "system", "content": drive_preview.PROMPT},
+                                {"role": "user", "content": prompt}]
+                    model, raw = self.infer(messages, drive_preview.SCHEMA, self.stage)
+                    if validated(raw, drive_preview.SCHEMA):
+                        intent, source = raw["intent"], model
+                except (OSError, RuntimeError, ValueError, IndexError, KeyError, TypeError, SystemExit):
+                    source = "Model unavailable"
+            with self.lock:
+                self.drive.step(intent or "unsupported", source, prompt)
+        finally:
+            with self.lock:
+                self.active = None
 
     def stage(self, text):
         stamp = utc()
@@ -403,6 +430,20 @@ def server_for(demo, port):
         def do_POST(self):
             if not self.host_is_local() or self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
                 return self.reply(403, "text/plain", b"Local origin required.")
+            if self.path == "/api/drive-preview" and demo.drive is not None:
+                try:
+                    length = int(self.headers.get("Content-Length", "0"))
+                    if not 0 < length <= 700:
+                        raise ValueError("Invalid prompt length")
+                    data = json.loads(self.rfile.read(length))
+                    prompt = data.get("prompt") if isinstance(data, dict) else None
+                    if not isinstance(prompt, str) or not 0 < len(prompt.strip()) <= 120:
+                        raise ValueError("Invalid prompt")
+                except (ValueError, TypeError):
+                    return self.reply(400, "text/plain", b"Enter one motion instruction, up to 120 characters.")
+                if not demo.submit_drive(prompt.strip()):
+                    return self.reply(409, "text/plain", b"Another analysis is in progress.")
+                return self.reply(202, "text/plain", b"Queued.")
             if self.path == "/api/camera/frame" and demo.preview:
                 try:
                     pixels, features, tiles = demo.preview.frame()
@@ -438,9 +479,11 @@ def main():
     parser.add_argument("--model-size", choices=("0.6", "1.7"), default="0.6",
                         help="Preferred cached Qwen3 size in billions, default 0.6")
     parser.add_argument("--live-sensors", action="store_true", help="Allow on-demand read-only IMU and camera snapshots")
+    parser.add_argument("--drive-preview", action="store_true",
+                        help="Enable text commands for the local motion simulator")
     args = parser.parse_args()
     provider = None if args.no_model else partial(pi_inference, preferred=args.model_size)
-    demo = Demo(Store(args.database), infer=provider, live=args.live_sensors)
+    demo = Demo(Store(args.database), infer=provider, live=args.live_sensors, drive=args.drive_preview)
     with server_for(demo, args.port) as server:
         print(f"K2 wheel advisory on http://127.0.0.1:{server.server_port}", flush=True)
         server.serve_forever()

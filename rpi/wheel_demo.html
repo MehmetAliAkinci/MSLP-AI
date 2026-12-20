@@ -131,6 +131,9 @@ pre {white-space: pre-wrap; overflow-wrap: anywhere; background: #0b1320; paddin
     .summary-grid div {padding: 7px}
     .map-grid {gap: 2px}
 }
+.drive-form {display: flex; gap: 8px; margin: 12px 0; flex-wrap: wrap}
+.drive-form input {min-width: 160px; flex: 1; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px}
+#drive-plot {background: #0e1826; border-radius: 10px; margin-bottom: 12px}
 </style>
 </head>
 <body>
@@ -153,6 +156,13 @@ pre {white-space: pre-wrap; overflow-wrap: anywhere; background: #0b1320; paddin
 <section class="card"><h2>Decision log</h2><div id="history"><small>Waiting for a saved run.</small></div></section>
 </aside>
 <main>
+<section id="drive-preview" class="card" hidden>
+<div class="row"><h2>Prompt drive preview</h2><span class="status">Simulation</span></div>
+<p class="muted">Enter a single instruction such as “start motion”, “turn right”, “turn left” or “stop”.</p>
+<form class="drive-form" id="drive-form"><input id="drive-prompt" maxlength="120" required aria-label="Motion instruction" placeholder="Start motion"><button type="submit" id="drive-submit" class="primary">Preview motion</button></form>
+<canvas id="drive-plot" width="640" height="210" role="img" aria-label="Simulated rover path and heading"></canvas>
+<p id="drive-status" role="status">Waiting for a motion prompt.</p>
+</section>
 <div id="summary-grid" class="summary-grid" hidden>
 <div><small>Evidence</small><b id="summary-source"></b></div>
 <div><small>Assessment</small><b id="summary-decision"></b></div>
@@ -411,6 +421,7 @@ function render(state) {
     byId("connection").dataset.connected = "true";
     byId("camera-panel").hidden = !state.cases.live;
     byId("camera-link").hidden = !state.cases.live;
+    renderDrive(state);
     if (!caseMenu.options.length) {
         for (const [id, title] of Object.entries(state.cases)) if (id !== "search_live") caseMenu.add(new Option(title, id));
     }
@@ -548,6 +559,63 @@ byId("scan-person").onclick = () => {
     byId("preview").textContent = "Resume camera";
     byId("camera-state").textContent = "Frozen for person scan · " + frozenFrame;
     run("qwen", frozenFrame, "search_live");
+};
+let driveSubmitting = false, driveMarker;
+function renderDrive(state) {
+    const result = state.drive;
+    byId("drive-preview").hidden = !result;
+    if (!result) return;
+    byId("drive-submit").disabled = driveSubmitting || Boolean(state.active);
+    if (state.active?.case_id === "drive_preview") return;
+    const marker = JSON.stringify(result);
+    if (marker === driveMarker) return;
+    driveMarker = marker;
+    const canvas = byId("drive-plot"), ctx = canvas.getContext("2d");
+    const {width, height} = canvas;
+    const xValues = result.trace.map(p => p[0]), yValues = result.trace.map(p => p[1]);
+    const xMid = (Math.max(...xValues) + Math.min(...xValues)) / 2;
+    const yMid = (Math.max(...yValues) + Math.min(...yValues)) / 2;
+    const scale = Math.min((width - 70) / Math.max(1, Math.max(...xValues) - Math.min(...xValues)),
+        (height - 55) / Math.max(1, Math.max(...yValues) - Math.min(...yValues)));
+    const x = v => width / 2 + (v - xMid) * scale;
+    const y = v => height / 2 - (v - yMid) * scale;
+    ctx.clearRect(0, 0, width, height);
+    ctx.strokeStyle = "#293d54"; ctx.lineWidth = 1;
+    for (let i = 1; i < 10; i++) {
+        ctx.beginPath(); ctx.moveTo(width*i/10, 0); ctx.lineTo(width*i/10, height); ctx.stroke();
+    }
+    for (let i = 1; i < 6; i++) {
+        ctx.beginPath(); ctx.moveTo(0, height*i/6); ctx.lineTo(width, height*i/6); ctx.stroke();
+    }
+    ctx.strokeStyle = "#66f0c2"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(x(result.trace[0][0]), y(result.trace[0][1]));
+    for (const [px, py] of result.trace) ctx.lineTo(x(px), y(py));
+    ctx.stroke();
+    ctx.save();
+    ctx.translate(x(result.pose[0]), y(result.pose[1]));
+    ctx.rotate(-result.pose[2]);
+    ctx.fillStyle = "#7eb4ff";
+    ctx.beginPath(); ctx.moveTo(16, 0); ctx.lineTo(-9, -9); ctx.lineTo(-9, 9); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    if (result.last) byId("drive-status").textContent = result.last.intent + " · " + result.last.via +
+        " · heading " + number(result.pose[2] * 180 / Math.PI, 0) + "°";
+}
+byId("drive-form").onsubmit = async event => {
+    event.preventDefault();
+    if (driveSubmitting) return;
+    driveSubmitting = true;
+    byId("drive-submit").disabled = true;
+    byId("drive-status").textContent = "Interpreting the prompt…";
+    try {
+        const reply = await fetch("/api/drive-preview", {method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({prompt:byId("drive-prompt").value}),signal:AbortSignal.timeout(5000)});
+        if (!reply.ok) throw Error(await reply.text());
+        driveMarker = null;
+    } catch (error) {
+        byId("drive-status").textContent = error.message;
+    } finally {
+        driveSubmitting = false;
+    }
 };
 function selectDemo(event) {
     const button = event.target.closest("[data-case]");
