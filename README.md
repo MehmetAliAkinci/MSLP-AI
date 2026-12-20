@@ -1,8 +1,46 @@
-# MALI | Physical AI
+# MALI | Neuroplasticity-inspired Physical AI
 
-A local engineering assistant for Raspberry Pi 4. Give it a sensor question, inspect the evidence and review the proposed solution before changing the device.
+MALI is a local engineering assistant for Raspberry Pi 4. Its central research question is **can a device learn from earlier experiments, adapt when conditions change and recover a proven strategy when familiar conditions return?**
+
+Imagine an engineer working on sensor fusion. Each time the robot starts, MALI checks the IMU, recalls which bias estimator worked under similar conditions and tests that recommendation against fresh measurements. The engineer can inspect the evidence and decide whether to use it. This is the target workflow.
 
 **[Project summary and measured results](docs/PROJECT_SUMMARY.md)** · [Demo guide](docs/DEMO_REHEARSAL.md) · [Engineering commands](docs/AGENT_CORE.md) · [Earlier PC experiments](docs/PC_REFERENCE.md)
+
+## Main research direction
+
+We use neuroplasticity as inspiration for how MALI changes its decisions through experience. The first thing MALI will learn is **which estimation method to recommend under which conditions**. The learning state lives in a versioned record of experiments and outcomes. Qwen can propose candidates. Measured performance determines which recommendations gain or lose support. This design requires no retraining of Qwen.
+
+| Mechanism | Proposed behavior |
+| --- | --- |
+| Strengthening | Increase preference for a method after repeated wins on independent recordings in a matching context. |
+| Weakening | Reduce preference after confirmed regressions. Keep a failed trial distinguishable from missing or invalid evidence. |
+| Consolidation | Save the validated method, context, evidence and previous version across restarts. |
+| Relearning | When conditions change, compare alternatives again. Preserve earlier methods for when their context returns. |
+
+### What works today
+
+The [experiment engine](docs/EXPERIMENT_ENGINE.md) already tests candidate estimators, reuses earlier solutions and reserves later data for a final comparison. The [engineering agent](docs/AGENT_CORE.md) can retest a frozen solution with `recheck objective <n>`. It reports recommendations and leaves hardware settings unchanged.
+
+In a [recorded stationary trial](docs/PROJECT_SUMMARY.md), gyro bias prediction RMS fell from 0.028392 to 0.025753 °/s over a 10-minute prediction gap, a 9.3% reduction. The recording covered only 1.21 °C. This result leaves adaptation across sessions, motion performance and XY accuracy unproven.
+
+### First experiment · Does experience help after a restart?
+
+1. **Record A → B → A.** Use the same stationary IMU across separate cold starts, warmed-up sessions and a return to cold starts. Log actual temperature, noise, device identity, sensor settings and session ID. Check that the measured conditions are distinguishable.
+2. **Choose before scoring.** Use only the initial observation and past sessions to rank candidates. Save the choice before opening the next test interval. Predict gyro bias ten minutes ahead.
+3. **Compare three approaches.** Replay identical data with the fixed median of five windows, the existing search without cross-session history and the proposed context-aware search. Give both searches the same evaluation budget. Compare the first recommendation and the final result separately.
+4. **Update after the test.** Record the result once. Keep the previous recommendation if evidence is inconclusive. For unfamiliar conditions, fall back to the fixed baseline while testing alternatives in parallel on recorded data.
+5. **Restart and repeat.** Show which strategy was recalled, what evidence supported it and whether it still worked. A return to A tests whether learning B displaced useful knowledge.
+
+**Proposed acceptance criteria.** On fresh return-to-A sessions, the recalled first choice should reduce RMS by at least 5% against both controls, with the upper bound of each 95% error-ratio interval below 1. Estimate uncertainty across independent sessions. Report B separately and flag any regression. If there are too few sessions, leave the result open. Also report candidate evaluations and elapsed time so faster recovery is visible.
+
+### Development order
+
+- [ ] **Experience records** — extend `engineering/store.py` with context, method version, baseline, score, uncertainty and recording provenance. Verify restart persistence and prevent duplicate updates.
+- [ ] **Adaptive selection** — rank candidates in `engineering/experiments.py` using relevant prior outcomes. Test memory enabled and disabled on the same replay, including missing context and sensor replacement.
+- [ ] **Demonstration** — show A → B → A in the dashboard with the first choice, measured error, confidence and rollback history. Keep recommendations separate from live calibration.
+- [ ] **Transfer to localization** — test changing UWB anchor availability and recovery. Measure XY error against independent reference positions before making any localization claim.
+
+The first milestone is a reproducible comparison showing whether remembered experience improves the next decision. New sensors and model changes should support that experiment.
 
 ## Quick start
 
