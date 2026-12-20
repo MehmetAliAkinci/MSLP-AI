@@ -1,55 +1,121 @@
-# MSLP · 20 Aralık 2026 teslim planı
+# MSLP · Üç saatlik geliştirme ve teslim planı
 
-**Son saat 17.30 Türkiye saati. Hedef 17.00'de göndermek, 17.10'da teslim kaydını doğrulamak.** Son 20 dakika yalnızca yükleme veya erişim sorunları için ayrıldı.
+**20 Aralık 2026 · 14.30–17.30 · Türkiye saati**
+**16.30** kodu sabitle · **16.50** demoyu bitir · **17.15** gönder · **17.30** son süre
 
-Bugün göstereceğimiz şey, Raspberry Pi 4 üzerinde çalışan bir mühendislik asistanının kayıtlı IMU ölçümleriyle farklı jiroskop sapması tahmin yöntemlerini karşılaştırmasıdır. Teslimin çekirdeği, bağlantı gerektirmeyen bir sonuç ekranı ve doğrulanabilir bir ölçümdür. Yeni algoritma geliştirmiyoruz.
+**Bugünün hedefi** aynı görev ikinci kez verildiğinde MSLP'nin önceki ölçümlerden yararlanarak yöntem seçmesini ve uygulama yeniden açıldığında bu tercihin korunmasını göstermek. Sunum hazırlığı demo kaydından sonra başlar.
 
-## Önce teslim koşulları · 14.25–14.35
+Bu bir geliştirme planıdır. Kutular ancak ilgili test çalıştırıldığında işaretlenir. Öncelik mevcut IMU kayıtlarını bilgisayarda yeniden oynatmaktır. Raspberry Pi bağlantısı, Qwen veya yeni bir ölçüm entegrasyonu bekletmez.
 
-- [ ] **Mehmet Ali** teslim sayfasını hemen açar. Zorunlu alanları, dil, dosya biçimi, boyut ve süre sınırlarını, bağlantı izinlerini ve gönderim yetkisini kontrol eder. Gerekenleri ekibe tek mesajda iletir.
-- [ ] **K2, K3 ve K4** eş zamanlı olarak aşağıdaki işlere başlar. Portalın istemediği ek belge veya video için ana teslim bekletilmez.
-- [ ] Portalda depo bağlantısı isteniyorsa değerlendiricinin erişimi kontrol edilir. Yetki yoksa izin verilen dosya yükleme seçeneği kullanılır. Depo görünürlüğü kendiliğinden değiştirilmez.
+## 1. Kim, ne zaman, ne teslim edecek?
 
-## Dört kişi aynı anda ne yapacak?
+| Saat | Mehmet Ali · K1 | K2 · Öğrenme | K3 · Deney | K4 · Hafıza ve ekran |
+| --- | --- | --- | --- | --- |
+| 14.30–14.45 | Ortak veri biçimini ve tek çalıştırma yolunu belirler. | Ödül hesabını ve eşitlik kuralını örnekle doğrular. | Kullanılabilir kayıtları kontrol eder, A1 örneğini paylaşır. | Örnek karar kaydını SQLite'a yazar ve okur. |
+| 14.45–15.30 | Geçmişi okuyan, yöntem seçen ve sonucu kaydeden akışı kurar. | Ağırlık güncelleme ve sıralama modülünü test eder. | A1, B, A2 girdilerini ve yöntem başına hata değerlerini hazırlar. | Tekrarlı yazmayı engeller. Karar tablosunu örnek veriyle açar. |
+| 15.30–16.00 | Dört modülü tek akışta birleştirir. | Hesaplanan ilk güncellemeyi elle kontrol eder. | Aynı veriyi tüm yöntemlere sağlar. | Karar tablosunu gerçek işlem çıktısına bağlar. |
+| 16.00–16.30 | Yeniden başlatma ve geçmiş kapalı karşılaştırmasını yürütür. | Eksik veri, eşitlik ve bağlam değişimini sınar. | Yeni oturum ile tekrar yüklenen kaydı ayırır. | Kalıcı kayıtları ve ekrandaki değerleri karşılaştırır. |
+| 16.30–16.50 | Çalışan sürümü sabitler, demoyu yönetir. | Sayıları ve iddiaları denetler. | Tek çekim demo kaydını alır. | Kaydı ikinci cihazda açar, yedek ekran görüntüsünü saklar. |
+| 16.50–17.15 | Sunumu tamamlar ve başvuruyu gönderir. | Sonuç cümlesini doğrular. | Görsel veya videoyu teslim eder. | Dosyaları, bağlantıları ve gönderim onayını kontrol eder. |
+| 17.15–17.30 | Yalnızca gönderim ve erişim sorunlarını çözer. | Gerekirse destek verir. | Yedek kaydı hazır tutar. | Onay kaydını saklar. |
 
-| Sorumlu | 14.25–15.00 | 15.00–15.40 | 15.40'ta Mehmet Ali'ye teslim |
+**15.30 buluşması için kural:** Her kişi çalışan bir örnek ve beklenen çıktıyla gelir. Bir modül gecikirse diğerleri aşağıdaki ortak örnekle ilerler. Ortak dosyaları K1 birleştirir.
+
+## 2. Kişisel görevler ve bitiş testleri
+
+### K1 · Mehmet Ali — Adaptif karar mekanizması
+
+**Teslim:** Tek komutla veya mevcut arayüzden çalıştırılabilen bir kayıt oynatma akışı. Başlangıç noktaları [core.py](engineering/core.py) ve [experiments.py](engineering/experiments.py).
+
+- [ ] **14.45** K2–K4 ile örnek girdiyi sabitleyin. Deney akışını mevcut canlı kalibrasyondan ayrı tutun. İlk sürümde Qwen yalnızca mevcut görev yorumlama işini sürdürebilir.
+- [ ] **15.30** K4'ten ilgili bağlamın geçmişini alın. K2'nin sıralamasından ilk yöntemi seçin. Seçimi ve gerekçeyi o oturumun sonuçlarını okumadan önce kaydedin.
+- [ ] **16.00** K3'ün sonuçlarını K2'ye gönderin. Güncellenen ağırlıkları K4 üzerinden tek işlemde saklayın. Ekrana ilk seçim, sonuç ve bir sonraki tercih ayrı ayrı gitsin.
+- [ ] **16.30** Uygulamayı kapatıp açın. A2 kararını önce geçmiş açık, ardından ayrı ve boş bir hafızayla çalıştırın. İki kararı sonuçları açmadan kaydedin.
+
+**Kabul testi:** Kontrollü örnekte ilk seçim medyandır. A1 sonucu EMA'yı öne geçirir. B oturumu A'nın puanını değiştirmez. Yeniden başlatma sonrası A2'de EMA, boş hafızada medyan seçilir. Gerçek ölçümlerde çıkan sonuç aynen raporlanır.
+
+### K2 — Öğrenme algoritması
+
+**Teslim:** Önerilen `engineering/plasticity.py` modülü ve sayısal birim testleri. Yöntemler [solutions.py](engineering/solutions.py) içindeki mevcut işlemlerden seçilir.
+
+- [ ] Üç yöntemle başlayın. Son beş pencerenin medyanı, ortalaması ve üstel hareketli ortalama (EMA). İfadeleri ve EMA parametresini testten önce sabitleyin.
+- [ ] `get_weights(context)`, `update_weight(method, reward, context)` ve `rank_methods(context)` işlemlerini sağlayın. `reset_weights()` yalnızca geçici test hafızasında kullanılsın.
+- [ ] Her yöntemi 0,50 ağırlıkla başlatın. Eşitlikte medyanı tercih edin. Aynı cihaz ve bağlam için yalnızca geçerli, yeni ölçümleri işleyin.
+- [ ] Tekrarlı başarıda puanın yükseldiğini, kayıpta düştüğünü, eksik ölçümde değişmediğini doğrulayın.
+
+**İlk sürüm için önerilen hesap**
+
+```text
+ödül = RMS_medyan / (RMS_medyan + RMS_yöntem)
+yeni_ağırlık = eski_ağırlık + 0,20 × (ödül − eski_ağırlık)
+```
+
+İki hata da sıfırsa güncellemeyi atlayın. Negatif, eksik veya sonlu olmayan hataları reddedin. Yalnızca aynı hedef pencerelerde değerlendirilen yöntemleri karşılaştırın. Ağırlık bir tercih puanıdır. Başarı olasılığı olarak sunulmaz.
+
+### K3 — Fiziksel veri ve deney
+
+**Teslim:** [datasets.py](engineering/datasets.py) ile uyumlu üç ayrı girdi, kaynak bilgileri ve yöntem başına RMS tablosu.
+
+- [ ] **A1** için geçerli bir durağan IMU bölümü seçin. Cihaz, ayarlar, sıcaklık, jiroskop saçılımı ve zaman aralığını kaydedin.
+- [ ] **B** için ölçülebilir biçimde farklı bir koşul bulun. Yoksa kontrollü gürültü eklenen örneği açıkça sentetik olarak işaretleyin.
+- [ ] **A2** için A1 ile benzer koşulda, örtüşmeyen yeni bir bölüm seçin. Aynı kaydın iki kesitini bağımsız fiziksel tekrar olarak saymayın.
+- [ ] Adayları aynı hedeflerde değerlendirin. Mevcut 600 saniyelik deney için veri yeterliliğini `split(rows, 600)` ile kontrol edin. Veri yetersizse eşikleri düşürmeyin.
+- [ ] Gerçek veride koşullar ayırt edilemiyorsa tüm A1–B–A2 akışını ayrı bir sentetik testte gösterin. Gerçek ve sentetik hafızaları ayırın.
+
+**Kabul testi:** K1 ilk seçimi yaparken yalnızca başlangıç gözlemlerini görür. Sonuçlar ayrı gelir. Her RMS değeri için yöntem, birim, kaynak ve ölçüm aralığı bulunabilir.
+
+### K4 — Kalıcı hafıza ve görselleştirme
+
+**Teslim:** [store.py](engineering/store.py) üzerinden kalıcı deney kaydı ve [console.html](console.html) içinde okunabilir bir karar görünümü.
+
+- [ ] Ayrı bir deneme veritabanı kullanın. Cihaz, ayarlar, veri kaynağı ve koşula göre geçmişi ayırın. Aynı ölçüm aralığı ve yöntem sürümü ikinci kez puan kazandırmasın.
+- [ ] Önce tabloyu tamamlayın. Her satırda koşul, önceki tercih, eski puan, RMS, yeni puan, sonraki tercih ve gerekçe görünsün.
+- [ ] Zaman kalırsa **Neuroplasticity** sekmesine ağırlık grafiği ve geçerli güncelleme sayısı ekleyin. Grafik yetişmezse tablo yeterlidir.
+- [ ] Veritabanını kapatıp açın. Aynı deneyin yeniden yüklenmesiyle ağırlıkların ve güncelleme sayısının değişmediğini gösterin.
+
+**Kabul testi:** K1'in A2 için kullandığı geçmiş kaydı ekrandan bulunur. Yeniden başlatma öncesi ve sonrası puanlar eşleşir. Arayüz gecikirse aynı alanlar terminal tablosunda sunulur.
+
+## 3. İlk 15 dakikada paylaşılacak örnek
+
+**Aşağıdaki sayılar sentetik birim testi içindir.** K1, K2 ve K4 bu örnekle K3'ün fiziksel kayıtlarını beklemeden başlayabilir.
+
+| Aşama | Karardan önce görülen bilgi | Karardan sonra açılan sonuç | Beklenen davranış |
 | --- | --- | --- | --- |
-| **K1 · Mehmet Ali** | Portal koşullarını çıkarır. Problem, çözüm ve sonuç metnini aşağıdaki taslaktan uyarlar. | Formun zorunlu alanlarını doldurur, ekip bilgilerini ve bağlantıları toplar. | Gönderime hazır taslak ve eksiklerin kısa listesi |
-| **K2 · Ölçüm ve bilimsel iddia** | [Deney özeti](docs/PROJECT_SUMMARY.md) ile [kayıtlı sonuç ekranını](console.html) karşılaştırır. Birimleri, örnek sayısını ve yüzdeyi kontrol eder. | Aşağıdaki sonuç cümlesini doğrular. Başvuruda geçen her performans iddiasını gözden geçirir. | Tek sonuç cümlesi, kaynak ve ölçümün sınırları |
-| **K3 · Demo** | Bilgisayarda `console.html` dosyasını tarayıcıda açar. **Recorded trial** sekmesini seçer. Grafik, birim ve iki RMS değerini görünür hâle getirir. | Okunaklı ekran görüntüsü alır. Video isteniyorsa portal sınırına uygun kısa kayıt yapar. Pi erişimi hazırsa yalnızca ek bir canlı durum görüntüsü alır. | Açılabilen sonuç görüntüsü ve gerekiyorsa oynatılmış video |
-| **K4 · Teslim kontrolü** | [README](README.md) ve [demo rehberini](docs/DEMO_REHEARSAL.md) açar. Başvuru metninde proje adının MSLP ve bağlantıların güncel olduğunu denetler. | K3'ün çıktısını ikinci cihazda açar. Bağlantıları değerlendiricinin sahip olacağı erişimle sınar. Dosya sınırlarını ve kişisel bilgi içermediğini kontrol eder. | Kontrol edilmiş dosyalar, çalışan bağlantılar ve varsa engeller |
+| A1 | Cihaz P1, koşul A, geçmiş boş | Medyan 0,030, ortalama 0,040, EMA 0,020 °/s | İlk seçim medyan. EMA puanı 0,50 → 0,52 olur. |
+| B | Aynı cihaz, koşul B, B geçmişi boş | Medyan 0,030, ortalama 0,020, EMA 0,040 °/s | Ortalama B için öne çıkar. A'daki EMA puanı 0,52 kalır. |
+| Yeniden açılış | Uygulama kapanır, aynı SQLite dosyası açılır. | Yeni ölçüm yok | Puanlar ve kayıt sayısı değişmez. |
+| A2 | Aynı cihaz, koşul A, yeni oturum | Seçim kaydedilene kadar saklı | Geçmiş açıkken EMA, boş hafızada medyan seçilir. |
 
-**Tek gönderici Mehmet Ali.** K2 metin ve sayıların, K3 görselin, K4 erişim ve dosya kontrollerinin sorumlusudur. Bugün aynı dosyada dört kişi değişiklik yapmaz. Kaynak kod değişikliği yalnızca zorunlu bir teslim engeli varsa değerlendirilir.
+**Ortak veri alanları**
 
-## Son 110 dakika
-
-| Saat | İş | Bitti sayılması için |
+| Üreten | Tüketen | Alanlar |
 | --- | --- | --- |
-| 15.40–16.00 | K1 tüm zorunlu parçaları birleştirir. K2 iddiaları, K3 medyayı, K4 formu kontrol eder. | Her zorunlu alan dolu veya eksik için bir sorumlu atanmış. |
-| 16.00–16.20 | Bir kez baştan sona prova yapılır. Eksik zorunlu parça varsa tüm ekip onu tamamlar. | K4 teslimi kendi cihazından açabiliyor. K2 ekranla metnin aynı sonucu verdiğini onaylıyor. |
-| 16.20–16.40 | İçerik sabitlenir. K1 dosyaları yükler ve önizlemeyi açar. | Doğru sürüm, doğru ekip ve oynatılabilir medya görünür. |
-| 16.40–17.00 | K1 son kontrolü yapıp gönderir. | Portal gönderimi kabul etmiş. Taslak kaydı tek başına yeterli değil. |
-| 17.00–17.10 | K4 ve K1 teslim durumunu birlikte doğrular. | Varsa başvuru numarası, onay e-postası veya zaman damgalı ekran görüntüsü saklanmış. |
-| 17.10–17.30 | Yalnızca eksik onay, yükleme veya erişim sorunu çözülür. | Onaylı teslim üzerinde gereksiz değişiklik yapılmaz. |
+| K3 | K1, K4 | `session_id`, `source`, `profile_id`, `context`, `temperature_c`, `gyro_scatter_dps`, `window_range` |
+| K4 | K1, K2 | `weights_before`, `evidence_ids`, `update_count` |
+| K1 | K4 | `selected_before`, `reason`, `decision_time` |
+| K3 | K1, K2 | `method_id`, `method_version`, `rms_dps`, `target_ids` |
+| K2 | K1, K4 | `reward`, `weights_after`, `selected_next` |
 
-## Başvuru için hazır metin
+A1 ve A2 farklı oturum kimlikleri taşır, ikisinin bağlamı A'dır. Gerçek veride bağlamı başlangıç ölçümlerinden çıkarın. Oturum adını veya gelecekteki sonucu seçim girdisi olarak kullanmayın.
 
-> MSLP, sensör füzyonu geliştiren mühendislerin farklı kalibrasyon yöntemlerini karşılaştırmasına yardımcı olan, Raspberry Pi 4 üzerinde çalışan yerel bir asistandır. Durağan olduğu varsayılan MPU6500 kaydında 60 aday yöntem değerlendirildi. Seçilen yöntem, test için ayrılan 1.075 ölçüm penceresinde jiroskop sapması tahmininin RMS hatasını 0,028392 °/s değerinden 0,025753 °/s değerine düşürdü. Bu, mevcut yönteme göre %9,29 azalma anlamına geliyor. Nöroplastisiteden ilham alan sonraki hedefimiz, benzer koşullar tekrarlandığında sistemin daha önce başarılı olmuş bir yöntemi hatırlayıp yeni ölçümlerle doğrulaması.
+## 4. Entegrasyon sırasında neyi bırakacağız?
 
-**Sınırlar.** 600 saniye, tahminde kullanılan geçmiş veriyle hedef ölçüm arasındaki asgari süredir. 1.075 pencere aynı kayıttan gelir. Bu deney hareket hâlinde konum doğruluğunu veya yeniden başlatma sonrası öğrenmeyi kanıtlamaz. Cihaza otomatik kalibrasyon uygulanmadı.
+| Kontrol saati | Engel | Karar |
+| --- | --- | --- |
+| 15.00 | Pi erişilemiyor veya yeni kayıt yetişmiyor. | Mevcut kayıtlarla bilgisayarda devam edin. |
+| 15.30 | Fiziksel A–B–A verisi hazır değil. | Yukarıdaki sentetik örnekle yazılım akışını sınayın. |
+| 16.00 | Arayüz bağlanmadı. | Terminal tablosuna geçin. Kalıcı hafıza testini koruyun. |
+| 16.30 | Yeniden açılış veya adaptif seçim testi başarısız. | Son çalışan sürümü kullanın. Başarısız özelliği açıkça belirtin. Yedek olarak [Recorded trial](console.html) ekranını gösterin. |
+| 16.50 | Video hazır değil. | İsteğe bağlıysa ekran görüntüsü kullanın. Zorunluysa çalışan akışı tek çekimde kaydedin. |
 
-## 60 saniyelik demo akışı
+## 5. Son gösterim ve gönderim
 
-1. **0–10 sn · Problem.** “Sensör füzyonuna odaklanmak isteyen bir mühendis hangi jiroskop düzeltmesinin işe yaradığını nasıl ölçebilir?”
-2. **10–25 sn · Yöntem.** Recorded trial ekranını açın. Önceden tamamlanan deneyde 60 adayın karşılaştırıldığını ve son test verisinin seçimden ayrı tutulduğunu anlatın.
-3. **25–45 sn · Kanıt.** İki RMS değerini gösterin. Durağan kayıtta mevcut yönteme göre %9,29 düşüşü açıklayın.
-4. **45–60 sn · Araştırma hedefi.** “Cihaz aynı koşullara döndüğünde geçmiş deneyimin ilk seçimi iyileştirip iyileştirmediğini ölçeceğiz.”
+- [ ] **0–15 saniye:** K1 ilk görevi ve boş hafızadaki medyan seçimini gösterir.
+- [ ] **15–30 saniye:** K2 A1 ölçümüyle değişen puanı açıklar. K3 verinin gerçek veya sentetik olduğunu belirtir.
+- [ ] **30–45 saniye:** K4 B bağlamını ve uygulama yeniden açıldıktan sonra korunan A puanını gösterir.
+- [ ] **45–60 saniye:** K1 A2'de geçmiş açık ve kapalı kararları yan yana gösterir. İyileşme ölçülmediyse yalnızca karar değişimini anlatır.
+- [ ] **16.50–17.15:** Üç kısa bölüm hazırlayın. Problem, çalışan demo, doğrulanan sonuç ve sınırları. Mehmet Ali gönderir. K4 teslim onayını saklar.
 
-## Zaman daralırsa
+**İddia sınırı:** Önceki [kayıtlı deneydeki](docs/PROJECT_SUMMARY.md) %9,29 RMS azalması, 60 adayın değerlendirildiği durağan IMU çalışmasına aittir. Bugünkü adaptif seçimin kazancı olarak kullanılamaz. Kontrollü örnekte puan değişmesi ve kalıcı kayıt, gerçek dünyada performans artışını tek başına göstermez.
 
-- **15.00'te Pi hazır değilse** canlı bölüm iptal edilir. Yerel `console.html` yalnızca tamamlanmış deneyin sonucunu gösterir. Yeni veri toplanmasını beklemeyin.
-- **15.40'ta video yoksa** video isteğe bağlıysa ekran görüntüsü kullanın. Zorunluysa K3 doğrudan kayıtlı sonuç ekranını tek çekimde anlatır. K4 dosyayı oynatıp kontrol eder.
-- **16.20'de metrik uyuşmazlığı varsa** doğrulanamayan iddiayı çıkarın. Ölçümün kaynağını koruyun.
-- **Yükleme başarısızsa** hata ve saati kaydedin. Portalın desteklediği biçim ve boyutla tekrar deneyin. Onay görünmeden işi kapatmayın.
-
-Yeni sıcaklık döngüleri, adaptif yöntem seçimi, kalıcı hafıza geliştirmeleri ve UWB testleri [teslim sonrası dört haftalık araştırma planında](docs/RESEARCH_PLAN.md) yer alıyor.
+İleri doğrulama, bağımsız sıcaklık döngüleri ve UWB çalışmaları [dört haftalık araştırma planında](docs/RESEARCH_PLAN.md) yer alır.
