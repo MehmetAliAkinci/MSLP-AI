@@ -20,7 +20,7 @@ ACC_STD_G, GYRO_SCATTER_DPS, MAX_RATE_DPS, MOVED_G, LONG_S = .02, 2.0, 3.0, .03,
 
 def _window(raw):
     """Statistics of one recorder window, or the reason it cannot be used."""
-    from pi_record import decode
+    from rpi.pi_record import decode
     samples = decode(raw)
     if len(samples) < 40:
         return None, "too few samples"
@@ -122,7 +122,7 @@ def best(base, quantity, used_until=lambda label: None):
     if folder.is_dir():
         found.append(from_recordings(folder, quantity))
     if path.is_file():
-        db = sqlite3.connect(f"file:{path.as_posix()}?mode=ro", uri=True, timeout=5)
+        db = sqlite3.connect(f"{path.resolve().as_uri()}?mode=ro", uri=True, timeout=5)
         try:
             found.append(from_monitor(db, quantity))
         except sqlite3.OperationalError:
@@ -174,7 +174,7 @@ def characterize(data):
             fits.append({"per_c": round(slope, 6), "r2": round(slope ** 2 * power / var, 3) if var else 0})
         out["temperature"] = {"span_c": round(max(temps) - min(temps), 2), "axes": fits}
     if data.continuous and data.quantity == "gyro_bias":
-        from pi_record import decode
+        from rpi.pi_record import decode
         found, interval = [], []
         for raw in data.continuous[:12]:
             samples = decode(raw)

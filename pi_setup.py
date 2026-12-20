@@ -10,7 +10,7 @@ import time
 import threading
 import urllib.request
 from pathlib import Path
-from pi_agent import HTTP, URL, benchmark, metrics, select, answer
+from rpi.pi_agent import HTTP, URL, benchmark, metrics, select, answer
 
 ROOT = Path(__file__).resolve().parent
 CACHE = Path.home() / 'mali-pi' / 'runtime'
@@ -18,7 +18,7 @@ MODEL = "Qwen3-0.6B-Q4_K_M.gguf"
 SHA = "ac2d97712095a558e31573f62f466a3f9d93990898b0ec79d7c974c1780d524a"
 SOURCE = "https://huggingface.co/unsloth/Qwen3-0.6B-GGUF/resolve/main/"+MODEL
 CHECK = "grep -q 'Raspberry Pi 3 Model B' /proc/device-tree/model && test $(uname -m) = aarch64 && python3 -c 'import sys;sys.exit(sys.maxsize<2**32)'"
-FILES = ["pi_setup.py","pi_agent.py","mali_core/__init__.py","mali_core/replay.py",
+FILES = ["pi_setup.py","rpi/__init__.py","rpi/pi_agent.py","mali_core/__init__.py","mali_core/replay.py",
          "mali_core/diagnosis.py","mali_core/report.py"]
 
 

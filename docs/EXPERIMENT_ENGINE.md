@@ -49,7 +49,7 @@ The interval comes from a paired block bootstrap, because neighbouring errors ar
 ## Recording
 
 ```bash
-python3 -I -B pi_record.py --hours 8     # on the Pi, read-only, about 3 windows per minute
+python3 -I -B rpi/pi_record.py --hours 8     # on the Pi, read-only, about 3 windows per minute
 touch ~/physical_ai/recordings/STOP      # finish early, remove the file before the next recording
 ```
 

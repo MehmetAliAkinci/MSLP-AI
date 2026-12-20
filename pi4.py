@@ -2,7 +2,7 @@
 import argparse, contextlib, json, os, shlex, shutil, subprocess, sys, tarfile, tempfile, time, urllib.request
 from pathlib import Path
 import pi_setup as pi
-from pi_agent import metrics, compare_languages, benchmark
+from rpi.pi_agent import metrics, compare_languages, benchmark
 
 BASE = Path.home()/"physical_ai"
 CHECK = """set -eu
@@ -50,8 +50,8 @@ LARGE = {
 
 
 def compare_camera(exe, large=None):
-    from pi_camera import plan_cover, review_cover
-    from pi_agent import constrained_choice
+    from rpi.pi_camera import plan_cover, review_cover
+    from rpi.pi_agent import constrained_choice
     failures = []
     targets = [("Qwen3-1.7B",MODELS["1.7"]),*ALTERNATIVES.values()]
     if large:
@@ -163,7 +163,7 @@ def start_service(args):
     """Deploy and start the assistant detached on the Pi. It keeps running without this PC."""
     script = REMOTE.replace('exec "$(command -v python3)" -E -u pi4.py --local --model ','')
     flags = agent_flags(args)
-    script += ('python3 -I -B -c \'import sys; sys.path.insert(0,"."); import pi_record,pathlib; '
+    script += ('python3 -I -B -c \'import sys; sys.path.insert(0,"."); import pathlib; from rpi import pi_record; '
                'sys.exit(pi_record.locked(pathlib.Path.home()/"physical_ai/agent.lock"))\' '
                '|| { echo "An assistant session is already running. Use --connect."; exit 1; }\n'
                f'setsid nohup python3 -E -u pi4.py --local --model both {flags} > /dev/null 2> service.err < /dev/null &\n'
@@ -255,18 +255,18 @@ def relay(args, tunnel=(), link=None):
 
 
 def package(raptor=False, live=False, auto=False, agent=False):
-    extra = ["pi_raptor.py"] if raptor else []
+    extra = ["rpi/pi_raptor.py"] if raptor else []
     if live or auto:
-        extra.extend(["pi_live.py","pi_imu.py"])
+        extra.extend(["rpi/pi_live.py","rpi/pi_imu.py"])
     if auto:
-        extra.extend(["pi_auto.py","pi_uwb.py"])
+        extra.extend(["rpi/pi_auto.py","rpi/pi_uwb.py"])
     if agent:
-        extra.extend(["pi_live.py","pi_imu.py","pi_uwb.py","pi_state.py","pi_tools.py","pi_memory.py",
-                      "pi_physical_agent.py","pi_router.py","pi_dashboard.py","console.html","pi_assistant.py","pi_activity.py","pi_planner.py",
-                      "pi_investigate.py","pi_investigate_bench.py",
-                      "pi_explore.py","pi_explore_bench.py","pi_ocr.py","pi_wifi.py","pi_places.py","pi_textguard.py","pi_record.py",
+        extra.extend(["rpi/pi_live.py","rpi/pi_imu.py","rpi/pi_uwb.py","rpi/pi_state.py","rpi/pi_tools.py","rpi/pi_memory.py",
+                      "rpi/pi_physical_agent.py","rpi/pi_router.py","rpi/pi_dashboard.py","console.html","rpi/pi_assistant.py","rpi/pi_activity.py","rpi/pi_planner.py",
+                      "rpi/pi_investigate.py","rpi/pi_investigate_bench.py",
+                      "rpi/pi_explore.py","rpi/pi_explore_bench.py","rpi/pi_ocr.py","rpi/pi_wifi.py","rpi/pi_places.py","rpi/pi_textguard.py","rpi/pi_record.py",
                       *sorted("engineering/"+f.name for f in (pi.ROOT/"engineering").glob("*.py"))])
-    return subprocess.check_output(["tar","-cf","-","pi4.py","pi_inventory.py","pi_camera.py",*extra,*pi.FILES],cwd=pi.ROOT)
+    return subprocess.check_output(["tar","-cf","-","pi4.py","rpi/pi_inventory.py","rpi/pi_camera.py",*extra,*pi.FILES],cwd=pi.ROOT)
 
 
 def auto_remote():
@@ -329,8 +329,8 @@ def relay_live(raptor=False, live=False):
 
 
 def raptor_run():
-    import pi_raptor
-    from pi_agent import constrained_choice, read_only_choice
+    from rpi import pi_raptor
+    from rpi.pi_agent import constrained_choice, read_only_choice
     print("Reading archived Demo1 outputs...",flush=True)
     report = pi_raptor.recorded(pi_raptor.ROOT)
     def ask(pid):
@@ -350,7 +350,7 @@ def run_cached_qwen(ask, **options):
 
 
 def live_cover_run():
-    from pi_camera import live_cover
+    from rpi.pi_camera import live_cover
     from functools import partial
     path = BASE/"Qwen3-4B-Q4_K_M.gguf"
     archive = BASE/"llama-b13435.tar.gz"
@@ -422,17 +422,17 @@ def run(args):
     if shutil.disk_usage(BASE).free < 3*1024**3:
         sys.exit("Need 3 GiB free")
     if args.assistant:
-        import pi_assistant
+        from rpi import pi_assistant
         os.nice(10)
         sys.exit(pi_assistant.start(BASE, args, runtime, MODELS))
     if args.agent or args.investigate or args.explore:
-        import pi_physical_agent as physical
+        from rpi import pi_physical_agent as physical
         extra, context = {}, physical.CONTEXT
         if args.investigate:
-            import pi_investigate
+            from rpi import pi_investigate
             extra["make"], context = pi_investigate.Investigator, pi_investigate.InvestigationLLM.context
         if args.explore:
-            import pi_explore
+            from rpi import pi_explore
             from functools import partial
             extra["make"], context = pi_explore.Explorer, pi_explore.ExploreLLM.context
             if args.wifi_sudo:
@@ -441,10 +441,10 @@ def run(args):
         if args.watch:
             extra["job"] = lambda agent: agent.watch(args.looks)
         if args.label_bench:
-            from pi_explore_bench import labels
+            from rpi.pi_explore_bench import labels
             extra["job"] = lambda agent: labels(agent,args.label_bench)
         if args.fault_bench:
-            from pi_investigate_bench import compare
+            from rpi.pi_investigate_bench import compare
             extra["job"] = lambda agent: compare(agent,args.fault_bench)
         guard, cache = {}, BASE/"prompt_cache"
         cache.mkdir(mode=0o700,exist_ok=True)
@@ -455,12 +455,12 @@ def run(args):
         print("GUARD | "+json.dumps(guard),flush=True)
         sys.exit(code)
     if args.auto:
-        from pi_auto import session
-        from pi_agent import constrained_choice
+        from rpi.pi_auto import session
+        from rpi.pi_agent import constrained_choice
         return session(pi.ROOT/"sensor-check.jsonl",run_cached_qwen,constrained_choice)
     if args.live:
-        from pi_live import interact
-        from pi_agent import constrained_choice
+        from rpi.pi_live import interact
+        from rpi.pi_agent import constrained_choice
         return run_cached_qwen(lambda pid: interact(interactive_prompt,constrained_choice))
     if args.raptor:
         return raptor_run()
@@ -479,19 +479,19 @@ def run(args):
         model = fetch(f"https://huggingface.co/unsloth/Qwen3-{size}B-GGUF/resolve/main/{file}",BASE/file,MODELS[size])
         print("Qwen3",size,"B",flush=True)
         if args.plan_cover:
-            from pi_camera import plan_cover
+            from rpi.pi_camera import plan_cover
             pi.local(None,(exe,model),plan_cover)
             return
         if args.review_cover:
-            from pi_camera import review_cover
+            from rpi.pi_camera import review_cover
             pi.local(None,(exe,model),review_cover)
             return
         if args.camera_demo:
-            from pi_camera import demo
+            from rpi.pi_camera import demo
             pi.local(None,(exe,model),demo)
             return
         if args.assess:
-            from pi_inventory import assess
+            from rpi.pi_inventory import assess
             pi.local(None,(exe,model), assess)
             return
         if args.session:
@@ -612,7 +612,7 @@ if __name__=="__main__":
                 p.error("Run --recompute from the PC")
             sys.exit(subprocess.run(ssh("-T")+[
                                      CHECK+"exec python3 -I -B -u - --recompute"],
-                                    input=(pi.ROOT/"pi_raptor.py").read_bytes()).returncode)
+                                    input=(pi.ROOT/"rpi/pi_raptor.py").read_bytes()).returncode)
         if not a.local:
             sys.exit(relay_live(True))
     if a.live_cover:
@@ -632,7 +632,7 @@ if __name__=="__main__":
         if a.cover_test or a.imu_poses:
             # Keep SSH stdin connected to the user's terminal for each prompt.
             import base64, zlib
-            source = (pi.ROOT/("pi_imu.py" if a.imu_poses else "pi_camera.py")).read_bytes()
+            source = (pi.ROOT/("rpi/pi_imu.py" if a.imu_poses else "rpi/pi_camera.py")).read_bytes()
             task = "pose_test" if a.imu_poses else "cover_test"
             encoded = base64.b64encode(zlib.compress(source)).decode("ascii")
             command = CHECK + ("exec python3 -I -B -u -c 'import base64,zlib; "
@@ -640,9 +640,9 @@ if __name__=="__main__":
                                f'exec(zlib.decompress(base64.b64decode("{encoded}"))); '
                                f"print(json.dumps({task}(),indent=2))'")
             sys.exit(subprocess.run(ssh("-tt")+[command]).returncode)
-        script = "pi_imu.py" if a.check_imu or a.imu_motion or a.imu_a else "pi_camera.py" if a.check_camera else "pi_inventory.py"
+        script = "rpi/pi_imu.py" if a.check_imu or a.imu_motion or a.imu_a else "rpi/pi_camera.py" if a.check_camera else "rpi/pi_inventory.py"
         if a.check_uwb:
-            script = "pi_uwb.py"
+            script = "rpi/pi_uwb.py"
         source = (pi.ROOT/script).read_bytes()
         sys.exit(subprocess.run(ssh("-T")+[
                                  CHECK+"exec python3 -I -B -u -"+(" --motion" if a.imu_motion else " --imu-a" if a.imu_a else "")],input=source).returncode)

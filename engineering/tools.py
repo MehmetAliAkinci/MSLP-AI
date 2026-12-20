@@ -24,7 +24,7 @@ def discover(ctx, quantity):
 
 
 def check_uwb(ctx, quantity):
-    import pi_state as st
+    from rpi import pi_state as st
     raw = ctx.readers.uwb()
     ctx.check()
     state = st.from_uwb(raw, {"tool": "engineering_core", "run_id": ctx.run_id}, ctx.board.clock())

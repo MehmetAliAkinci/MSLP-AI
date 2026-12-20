@@ -57,7 +57,7 @@ After a crash or power loss, an unfinished experiment is marked `INTERRUPTED` an
 
 ## Optional start at boot
 
-Not installed. To let systemd run it for your user, start the service once as above, then on the Pi point a stable link at that folder and add the unit from [physical-ai.service](physical-ai.service):
+Not installed. To let systemd run it for your user, start the service once as above, then on the Pi point a stable link at that folder and add the unit from [physical-ai.service](../deploy/physical-ai.service):
 
 ```bash
 ln -sfn "$(readlink -f /proc/$(cat ~/physical_ai/service.pid)/cwd)" ~/physical_ai/current
