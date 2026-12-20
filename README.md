@@ -59,7 +59,7 @@ Open [the local dashboard](http://127.0.0.1:8765/) once the Pi reports it is rea
 
 For team branches, reviews and agent handoffs, see the [shared team instructions](AGENTS.md).
 
-For the K2 wheel replay, Pi connection and Qwen decision log, see the [wheel advisory demo](docs/K2_WHEEL_ADVISOR.md).
+The [Pi showcase](docs/K2_WHEEL_ADVISOR.md) combines the live camera and Qwen's advisory decisions with simulated search routes and recovery comparisons. The [K4 wheel-memory demo](docs/K4_TEST_TABLOSU.md) covers SQLite persistence and frozen evaluation. The opt-in [RAPTOR prompt controls](docs/handoffs/feat-prompt-drive-preview.agent.md#supervised-esp32-terminal-mode) provide a browser simulator and a separate supervised terminal mode.
 
 | Path | Contents |
 | --- | --- |

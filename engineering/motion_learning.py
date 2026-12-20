@@ -10,6 +10,11 @@ import sqlite3
 from .motion import advance, demo, replay
 
 METHODS = ("short_arc", "target_arc", "reestimate")
+METHOD_DESCRIPTIONS = {
+    "short_arc": "Make one short arc of 0.5 rad.",
+    "target_arc": "Aim the arc endpoint toward the target once.",
+    "reestimate": "Take small steps and recalculate the remaining heading.",
+}
 TOL = .025
 TRACK = .4
 RADIUS = TRACK / 2
@@ -103,7 +108,7 @@ def weights(db, context):
     return scores
 
 
-def episode(db, record, goal, response, train=False, router=None):
+def episode(db, record, goal, response, train=False, router=None, *, model_choice=None):
     if record.get("source") != "SYNTHETIC" or record.get("track_m") != TRACK:
         raise ValueError("Only the synthetic 0.4 m platform is supported")
     if not 0 < response <= 1 or len(goal) != 2 or not all(map(math.isfinite, goal)):
@@ -128,7 +133,12 @@ def episode(db, record, goal, response, train=False, router=None):
     if previous and previous[1] is not None:
         return dict(status="replayed", decision=json.loads(previous[0]), trials=json.loads(previous[1]),
                     scores_after=scores)
-    choice, provider = hint(router, obs, goal) if not previous else (None, "cached")
+    if model_choice is not None:
+        if train or model_choice[0] not in METHODS:
+            raise ValueError("Expected an allowed strategy for evaluation")
+        choice, provider = model_choice
+    else:
+        choice, provider = hint(router, obs, goal) if not previous else (None, "cached")
     cold = list(METHODS)
     warm = sorted(cold, key=lambda item: -scores[item])
     decision = dict(observation=obs, goal_m=goal, model_hint=choice, provider=provider, scores_before=scores,
@@ -172,12 +182,22 @@ def single_anchor(side="left", speed=.2):
     return record
 
 
-def experiment(path, router=None):
+def evaluation_case():
+    return single_anchor("left", .22), target(1.7, 1), .94
+
+
+def advice_inputs():
+    record, goal, _ = evaluation_case()
+    return {"observation": observe(record), "goal_m": [round(value, 3) for value in goal],
+            "tolerance_m": TOL, "strategies": METHOD_DESCRIPTIONS}
+
+
+def experiment(path, router=None, *, model_choice=None):
     with closing(connect(path)) as db:
         a = episode(db, single_anchor("left"), target(1.4, 1), .95, train=True)
         b = episode(db, single_anchor("right"), target(.55, -1), .95, train=True)
     with closing(connect(path)) as db:
-        test = episode(db, single_anchor("left", .22), target(1.7, 1), .94, router=router)
+        test = episode(db, *evaluation_case(), router=router, model_choice=model_choice)
         control = episode(db, single_anchor("left", .21), target(.5, 1), .94)
         unreachable = episode(db, single_anchor(), [1., 0.], .94)
         count = db.execute("SELECT count(*) FROM motion_v1 WHERE outcomes IS NOT NULL").fetchone()[0]
