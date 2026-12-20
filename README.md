@@ -6,7 +6,7 @@ Imagine an engineer working on sensor fusion. Each time the robot starts, MSLP c
 
 **[Project summary and measured results](docs/PROJECT_SUMMARY.md)** · [Demo guide](docs/DEMO_REHEARSAL.md) · [Engineering commands](docs/AGENT_CORE.md) · [Earlier PC experiments](docs/PC_REFERENCE.md)
 
-**[Four-person team roadmap · Türkçe](ROADMAP.md)** — responsibilities, weekly deliverables and acceptance tests for the first four weeks.
+**[20 December submission plan · Türkçe](ROADMAP.md)** — four-person checklist for the 17:30 Türkiye deadline. [Four-week research plan](docs/RESEARCH_PLAN.md).
 
 ## Main research direction
 
