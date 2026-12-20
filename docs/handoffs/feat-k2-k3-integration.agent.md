@@ -8,3 +8,4 @@
 - Deployment · Joint behavior was verified locally. Live wheel decisions still need a verified body-axis transform, synchronized command, and mapped sensor records. The installed robot service was kept available for the existing demo.
 - Pi smoke test · A separate test database on forge-pi produced the accepted Qwen3 0.6B reply `sensor_disagreement / check_camera` in about 41 seconds. The remembered A2 strategy reached the synthetic target in one attempt, the empty-history arm took two, and the fixed short arc missed.
 - Test isolation · The existing cooldown test patched the shared Python `time.sleep`, so other threads could inflate its call count. Its mock now wraps only the physical-agent module's clock. The targeted test passes.
+- Final verification · `PYTHONDONTWRITEBYTECODE=1 python3 -m unittest -q` passed all 326 tests. [PR #2](https://github.com/MehmetAliAkinci/MSLP-AI/pull/2) requests K3 review before the merge to main.
