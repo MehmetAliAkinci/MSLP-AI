@@ -1,12 +1,12 @@
 # MSLP | Sistem ve yetenek kılavuzu
 
-**20 Aralık 2026 · main · a6c026b · Raspberry Pi 4 ve isteğe bağlı Windows hesaplama desteği**
+**20 Aralık 2026 · main · incelenen kod 6c41bcf · Raspberry Pi 4 ve isteğe bağlı Windows hesaplama desteği**
 
 MSLP, sensör incelemelerini ve sınırlı mühendislik deneylerini yürüten yerel bir asistandır. Örneğin bir mühendis sensör füzyonu üzerinde çalışırken MSLP, hareketsiz IMU kayıtlarından jiroskop sapmasının on dakika sonrasını tahmin eden yöntemleri karşılaştırabilir. Önerinin dayanağını ve hangi koşullarda geçerli olduğunu kaydeder. Kalibrasyonu uygulama kararı mühendiste kalır.
 
 Bu belge depodaki uygulamayı ve kayda geçmiş deneyleri anlatır. Canlı cihaz durumunu görmek için asistan içinde `status` ve yeni bir sensör taraması kullanın. Geçmiş deney değerleri kurulumdan kuruluma taşınmaz.
 
-**Hızlı erişim** · [Çalıştırma](#baslat) · [Görevler](#gorev) · [Araçlar](#arac) · [Sensörler](#sensor) · [Qwen](#model) · [Deneyler](#deney) · [Hafıza](#hafiza) · [Testler](#test) · [Kod dizini](#dizin)
+**Hızlı erişim** · [Çalıştırma](#baslat) · [Görevler](#gorev) · [Araçlar](#arac) · [Sensörler](#sensor) · [Donanım](#donanim) · [ESP32](#esp32) · [Teker arızası](#ariza) · [Qwen](#model) · [Deneyler](#deney) · [Hafıza](#hafiza) · [Testler](#test) · [Kod dizini](#dizin)
 
 ## 1. Sistemin sınırları ve mimarisi
 
@@ -129,7 +129,7 @@ Tek karanlık kare hem zayıf ışık hem kapalı lens ile açıklanabilir. Hipo
 | IMU | Yukarıdaki iki çıktı | Her iki büyüklük için ayrı kanıt ister |
 | Localization | `localization` | Konum hesabının eksiklerini listeler |
 | UWB | `uwb` | Menzil kanıtını toplar |
-| Encoder / odometry | `wheel_encoder` | İlgili mühendislik aracı eksik |
+| Enkoder / odometri | `wheel_encoder` | [ESP32 bağlantısı bildirildi](#esp32). Okuyucu ve mühendislik aracı eksik. |
 | Camera calibration | `camera_calibration` | İç parametre kalibrasyonu aracı eksik |
 | Magnetometer | `magnetometer` | İlgili mühendislik aracı eksik |
 
@@ -197,6 +197,148 @@ Tek karanlık kare hem zayıf ışık hem kapalı lens ile açıklanabilir. Hipo
 | Metin özel ad olarak sınıflandırılmış | Okunduğu biçimiyle olası ad |
 
 Aynı tabelayı tekrar okumak bağımsız ikinci kaynak sağlamaz. Sistem gözlemi geçmişle karşılaştırır. Mekân tahminini koordinat veya kesin kimlik olarak sunmaz. [Çevre politikası](docs/ENVIRONMENT.md)
+
+<a id="donanim"></a>
+
+### 5.1 Donanım envanteri ve bağlantılar
+
+**20 Aralık 2026 itibarıyla en önemli ayrım.** Ekip, teker enkoderinin ESP32'ye, ESP32'nin USB ile Raspberry Pi 4'e bağlandığını bildirdi. Bu bağlantıdan canlı sayaç verisi alındığı bu güncellemede sınanmadı. [Hedef yönlendirici](engineering/core.py) enkoder isteğini tanıyor. [Otomatik test](tests/test_engineering.py) bu isteğin eksik yetenek olarak `wheel_encoder` döndürmesini bekliyor. MSLP şu anda teker hızını okuyamaz, tahrik kaybını teşhis edemez ve motoru durduramaz.
+
+| Bileşen | Fiziksel bağlantı ve görev | Kanıt ve sınır |
+|---|---|---|
+| Raspberry Pi 4 · 4 GB · `forge-pi` | Sensör okuyucuları, Python ajanı, yerel model, SQLite ve web hizmeti | [Donanım deneylerinde](docs/HARDWARE_VALIDATION.md) kullanıldı. Bu belgedeki cihaz listesi anlık bağlantı taraması değildir. |
+| Windows bilgisayar | SSH ile başlatıcı ve web tüneli, isteğe bağlı hesaplama desteği | [Başlatıcı](pi4.py) ve [PC çalışanı](pc_compute.py). Pi servis modunda bilgisayardan bağımsız çalışabilir. |
+| MPU6500 · IMU-A | Pi I²C veri yolu 1, adres `0x68`. Üç ivme, üç açısal hız ekseni ve sıcaklık | [Okuyucu](rpi/pi_imu.py) `WHO_AM_I` yazmacı `0x75` için `0x70` bekler. Kısa kontrolde 50 örnek alır. Bu sayı bütün kayıtların örnekleme hızı değildir. |
+| T2 UWB etiketi | USB üzerinden J-Link CDC. Etiket, sabit referans istasyonlarına olan mesafeleri iletir. | [Okuyucu](rpi/pi_uwb.py) `1366:0105` kimlikli tek `ttyACM*` adayı ve 115200 baud kullanır. Bu hız ESP32 için doğrulanmadı. |
+| A1–A4 UWB referansları | RAPTOR kurulumundaki dört sabit nokta. Ölçüm yolu referans → T2 → Pi | Güncel konumları, yükseklikleri ve görünürlükleri saha koşuludur. Dört referansın kurulu olması dört geçerli mesafe garantisi vermez. |
+| OV5647 kamera | Pi kamera arayüzü üzerinden görüntü, aydınlık ve OCR | [Kare kontrolü](rpi/pi_camera.py), [metin okuma](rpi/pi_ocr.py). Önceki kamera testleri güncel modülün bağlı olduğunu kanıtlamaz. |
+| Wi-Fi ve ağ | Ağ ortamı ipuçları, SSH ve isteğe bağlı PC bağlantısı | [Wi-Fi gözlemi](rpi/pi_wifi.py) konum tahminini destekleyebilir. Ağ adı tek başına fiziksel koordinat vermez. |
+| ESP32 | Enkoderden Pi'ye USB bağlantısı, ekip beyanı | Kart modeli, USB kimliği, seri port, yüklü firmware, çıkış biçimi ve hız henüz kayıt altına alınmadı. Depoda bu bağlantıya özel firmware bulunamadı. |
+| Teker enkoderi | En az bir enkoderin ESP32'ye bağlı olduğu bildirildi | Hangi tekerde olduğu, ikinci kanalın varlığı, sensör tipi, yön bilgisi, pinler ve tur başına sayım bilinmiyor. İkinci teker ölçülmüş kabul edilmez. |
+| Diferansiyel sürüşlü RAPTOR | İki tahrik tekeri ve destek tekeri. Hareket platformu | Motor sürücü modeli, sürücüye komut veren denetleyici, güç dağıtımı, akım ölçümü ve sürücü hata çıkışları doğrulanmadı. MSLP'nin motor komut yolu yok. |
+
+```mermaid
+flowchart TD
+    PC["Windows"] <-->|SSH| PI["Raspberry Pi 4"]
+    IMU["MPU6500"] -->|I2C| PI
+    AN["UWB referansları"] --> TAG["T2"]
+    TAG -->|USB CDC| PI
+    CAM["OV5647"] --> PI
+    ENC["Teker enkoderi"] --> ESP["ESP32"]
+    ESP -.->|USB bağlantısı bildirildi| PI
+    PI --> AG["MSLP ajanı"]
+    AG --> DB["SQLite ve raporlar"]
+    AG --> UI["Web arayüzü"]
+```
+
+Kesikli çizgi, uygulamada henüz doğrulanmamış veri akışını gösterir. Şema sinyal yollarını özetler. Güç bağlantıları, pin eşlemesi ve motor sürücü hattı için doğrulanmış bir elektrik şeması bulunmuyor. ESP32'nin USB ile bağlı olması motorların hangi kaynaktan beslendiğini veya hangi kartın PWM ürettiğini göstermez.
+
+### 5.2 Mevcut sensör verisini yorumlama
+
+| Kaynak | Ölçüm ve birim | İnceleme sırasında kontrol |
+|---|---|---|
+| IMU | İvme `g`, jiroskop `°/s`, sıcaklık `°C` | Profil düzeltmesi ±2 g ve ±250 °/s ayarında ivme ortalamasına uygulanır. Başka ayarda `PROFILE_RANGE_MISMATCH` alınabilir. Ham kayıt ile düzeltilmiş ortalamayı ayırın. |
+| UWB | JSONL içinde `tag_id`, `sequence`, `timestamp_ms`, `ranges`. Mesafe `distance_mm` | Özetleyici T2 paketlerini seçer. `OK` ve pozitif mesafe gerekir. Paket içindeki yaşı 100 ms veya üzerindeki başarılı ölçüm ayrıştırıcı tarafından reddedilir. Başarısız ölçümde mesafe ve ölçüm zamanı boş olmalıdır. |
+| Kamera | Kare istatistikleri, OCR satırları, görünüm özeti | Düşük ışık veya okunamayan metin durumunda yer tahmini belirsiz kalabilir. |
+| Enkoder | Önerilen ham veri işaretli sayım ve cihaz zamanı | Teker kimliği, yön ve tur başına sayım doğrulanana kadar RPM veya metre raporlanmaz. |
+
+**Eksenler ve zaman.** Gövdenin önü ile IMU'nun yerel ekseni arasındaki dönüşüm montaja bağlıdır. Dönüş yönü karşılaştırması için gövdeye dönüştürülmüş, sapması düzeltilmiş jiroskop verisi gerekir. Pi alım zamanı, ESP32 açılışından beri geçen süre ve T2 cihaz zamanı ayrı saatlerdir. Ham sayısal zaman damgaları doğrudan eşleştirilmez.
+
+<a id="esp32"></a>
+
+### 5.3 ESP32 ve enkoder bağlantısını doğrulama
+
+İlk hedef bir tekeri doğru cihaz ve doğru zamanla ilişkilendirmektir. [Envanter aracı](rpi/pi_inventory.py) USB aygıtlarını ve seri düğümleri listeler. Envanterde bir port görünmesi yalnızca işletim sistemi düzeyinde kanıttır.
+
+Windows'ta depo kökünden mevcut envanter kontrolü:
+
+```powershell
+python pi4.py --discover
+```
+
+Pi terminalinde aşağıdaki komutlar cihaz adlarını ve kimliklerini okur. Seri portu açmaz ve ESP32'ye komut göndermez.
+
+```bash
+hostname
+ls -l /dev/serial/by-id/ /dev/serial/by-path/
+ls -l /dev/ttyACM* /dev/ttyUSB* /dev/i2c-1
+for port in /dev/ttyACM* /dev/ttyUSB*; do
+  [ -c "$port" ] || continue
+  echo "$port"
+  udevadm info --query=property --name="$port" |
+    grep -E '^(ID_VENDOR_ID|ID_MODEL_ID|ID_MODEL|ID_SERIAL_SHORT|ID_PATH)='
+done
+```
+
+1. T2'yi J-Link kimliğinden ayırın. Birden fazla seri cihaz varsa listedeki ilk portu otomatik seçmeyin. `by-id` yoksa fiziksel USB yolu ve cihaz kimliğini birlikte kaydedin.
+2. ESP32 firmware'inden sayımın gönderilip gönderilmediğini, protokolü, seri hızını, örnek aralığını ve açılış davranışını belirleyin. USB bağlantısı yalnızca besleme veya programlama amacıyla da kullanılıyor olabilir.
+3. Mevcut RAPTOR süreci portu kullanıyorsa ikinci okuyucu açmayın. Veriyi mevcut kaydından veya süreç tarafından sunulan kopyadan alın. Seri hat okumasını motor komutu gönderme işinden ayrı tutun.
+4. İlk veri örneğinde zamanın ilerlediğini, sayaç değişimini ve bilinen dönüş yönünü doğrulayın. Hareketsizlik sırasında güncel paketlerde sabit sayaç ile paket akışının kesilmesini ayrı durumlar olarak kaydedin.
+5. Her enkoder için fiziksel taraf, kanal tipi, sayım modu, sayaç genişliği, işaret, redüksiyon ve bir teker turundaki gerçek sayım farkını belgeleyin. Sağ ve sol eşleştirmesi sahada doğrulanmadan taraf belirtmeyin.
+
+| Sahada doldurulacak kayıt | Gerekli bilgi |
+|---|---|
+| Kart ve bağlantı | ESP32 modeli, firmware sürümü, VID/PID, kararlı port adı ve seri ayarları |
+| Enkoder | Ölçülen teker, kanal ve pin eşlemesi, yön işareti, sayaç bit genişliği, sayım/tur |
+| Geometri | Sol ve sağ etkin teker yarıçapı (m), teker merkezleri arası mesafe (m) |
+| Sürücü ve güç | Sürücü modeli, motor besleme kaynağı, komut kaynağı, etkinleştirme ve hata sinyalleri, akım geri bildirimi varsa birimi |
+| Kanıt | Tarih, montaj sürümü, örnek ham paket, gözlenen paket sıklığı, zaman boşlukları ve doğrulayan kişi |
+
+### 5.4 Önerilen telemetri ve hız hesabı
+
+**Tasarım örneği.** Aşağıdaki JSON gerçek cihazdan alınmadı. Firmware farklı bir biçim gönderiyorsa önce o biçimi okuyup bu alanlara dönüştürmek yeterlidir. Örnekte tek kanal var ve tarafı bilinmiyor.
+
+```json
+{"schema":1,"boot_id":"demo-01","seq":42,"t_ms":12500,"encoders":[{"id":"E1","side":null,"ticks":1840}],"drive_command":null,"driver_fault":null}
+```
+
+- `boot_id` ve `seq` yeniden başlatma, tekrar ve paket kaybını ayırt etmeye yardım eder. `t_ms` cihaz zamanı, `ticks` birikimli sayaçtır. Pi ayrıca tekdüze saatle alım zamanını ekler.
+- İkinci kanal doğrulanırsa ayrı bir nesne eklenir. Eksik kanalı sıfırla doldurmayın. Yön bilgisi yoksa yalnızca hız büyüklüğü hesaplanabilir.
+- Komut verisi varsa kaynak, zaman, birim ve hedef teker ayrıca kaydedilir. PWM görev oranı, hedef hız ve gerçek hız birbirinin yerine kullanılmaz. Komut kaydı yoksa `null` korunur.
+- Yeni açılış, belirsiz sayaç taşması, yinelenen paket, zamanın geri gitmesi veya uzun kesintide iki paket arasından hız üretmeyin. Geçerli bir başlangıç çifti bekleyin. Zaman aşımı eşiğini ölçülen yayın aralığına göre seçin.
+
+**Sayım → hız.** İki geçerli pakette sayım farkı ΔN, süre Δt saniye, bir teker turundaki net sayım C ve etkin yarıçap r metre olsun.
+
+| Hesap | İfade | Önkoşul |
+|---|---|---|
+| Teker hızı | `RPM = 60 × ΔN / (C × Δt)` | C ve Δt pozitif, sayaç kesintisiz |
+| Çevresel hız | `v = 2πr × ΔN / (C × Δt)` | Birim m/s. Kayma varsa gövde hızıyla ayrışabilir. |
+| Gövde ileri hızı | `v_x = (v_R + v_L) / 2` | İki eşzamanlı teker ölçümü, ileri yön işareti ortak |
+| Gövde dönüş hızı | `ω_z = (v_R − v_L) / b` | İz genişliği b metre, sonuç rad/s. Pozitif dönüş sola kabul edilir. |
+
+C teker turu başına ölçüldüyse redüksiyon ve kenar çarpanını tekrar uygulamayın. Örnek olarak 0,10 saniyede 60 sayım ve 600 sayım/tur, 60 RPM verir. Bu değerler platform parametresi değildir. Tek enkoderle çift teker odometrisi kurulamaz. IMU karşılaştırmasında °/s değerini π/180 ile çarparak rad/s birimine dönüştürün.
+
+<a id="ariza"></a>
+
+### 5.5 Teker tahrik kaybı ve yanlış alarm ayrımı
+
+**Bugünkü davranış.** Bir motorun gücü kesilirse asistan çalışmaya devam ettiği ve ilgili gözlem etkin olduğu sürece IMU dönüş veya UWB menzil değişimi kaydedebilir. Otomatik teker alarmı, kablo kopması teşhisi, motor durdurma veya tek motorla rota planlama özelliği yoktur. Devre dışı kalan bir motorun tekeri dış kuvvetle dönmeye devam edebilir.
+
+| Gözlem | Desteklenen yorum | Eksik kanıt veya sonraki kontrol |
+|---|---|---|
+| Seri paketler kesiliyor | Veri akışı kayıp veya eski | USB, ESP32 açılış kimliği ve port sahipliği. Son hızı sıfır saymayın. |
+| Paket güncel, sayaç sabit, komut bilinmiyor | Bu kanalda dönüş gözlenmedi | Beklenen hareket bilinmediği için arıza kararı verilemez. |
+| Hareket komutu var, yalnızca bir enkoder sabit | Ölçülen tarafta beklenen yanıt görülmedi | Enkoder arızası, sürücü engeli, güç kaybı ve sıkışma ayrıştırılamaz. |
+| Düz sürüş komutu, iki geçerli hız arasında kalıcı fark, IMU da sapmayı destekliyor | Asimetrik hareket şüphesi | Dönüş komutu, yük, kayma, montaj işareti, zaman uyumu ve sürücü durumunu inceleyin. |
+| Enkoderler düz sürüş gösteriyor, jiroskop dönüyor | Sensörler veya hareket modeli uyuşmuyor | Kayma, jiroskop sapması, eksen dönüşümü ve zaman farkını kontrol edin. |
+| Sürücü hatası veya akım ölçümü var | Teşhisi daraltan ek kanıt | Sürücüye özgü hata anlamı ve bağımsız elektriksel doğrulama olmadan kablo arızasını kesinleştirmeyin. |
+
+**Önerilen teşhis akışı.** Önce telemetri güncelliğini, sonra komutun zamanını ve ölçülen tarafı doğrulayın. Kalkış, frenleme, bekleme ve bilinçli dönüşü ayrı ele alın. Sağlıklı kayıtlarla beklenen tepki aralığını belirleyin. Sapma birden fazla geçerli pencerede sürüyorsa olay açın. Tek bir örneği alarm olarak saymayın. Teker durumu belirsizken sağlıklı hareket örneği olarak öğrenmeye eklemeyin.
+
+MSLP gözlem ve raporlama katmanıdır. Motor hareketi ve bağımsız durdurma işlevi mevcut araç denetleyicisinin sorumluluğundadır. Deney için önce kayıt üzerinde kesinti veya sabit sayaç benzetimi kullanın. Fiziksel güç kablosunu kesmek bu testin parçası değildir.
+
+### 5.6 Entegrasyon sırası ve kabul testleri
+
+| Sorumlu | İlk teslim | Kabul koşulu |
+|---|---|---|
+| K3 · Donanım | Cihaz kimliği, gerçek paket örneği, zaman ve kanal eşlemesi | UWB ve ESP32 portları karışmaz. Ölçülmeyen teker boş kalır. |
+| K1 · Ajan | Salt okunur enkoder okuyucusu ve `wheel_encoder` kanıtını üreten kayıtlı araç | Doğrulanmış veri varsa sonuç verir. Eksik, meşgul veya eski veri açıkça raporlanır. Mevcut eksik yetenek testi buna göre güncellenir. |
+| K2 · Öğrenme | Sağlıklı davranış referansı ve sapma skoru | Duruş, normal dönüş, veri kesintisi ve tahrik şüphesi ayrı sonuçlar verir. Eşikler ayrı test kaydında sınanır. |
+| K4 · Hafıza ve ekran | Olay zamanı, kaynak, profil, kanıt ve doğrulama durumuyla olay geçmişi | Tekrar yükleme aynı olayın sayısını artırmaz. Yeniden açılışta geçmiş korunur. Sentetik kayıtlar gerçeklerden ayrılır. |
+
+**Test sırası:** Kayıtlı normal duruş → normal hareket → kontrollü dönüş → paket kesintisi → güncel paketlerde sabit sayaç → yeniden bağlantı → aynı olayın tekrar oynatılması. Her testte beklenen durum, gerçek durum, algılama gecikmesi, yanlış alarm ve toparlanma süresi kaydedilir. Etiketli fiziksel arıza örneği olmadan arıza teşhis doğruluğu yüzdesi verilmez.
+
+**Nöroplastisite bağlantısı.** [Üç saatlik IMU planı](ROADMAP.md) yöntem seçimini, [uzun vadeli plan](docs/RESEARCH_PLAN.md) bağımsız doğrulamayı ele alır. Enkoder senaryosu ayrı bir genişletmedir. İlk öğrenme hedefi benzer bir olayda daha önce doğrulanmış teşhis adımlarını öne almaktır. Eski bir şüpheyi otomatik olarak kesin arızaya dönüştürmeyin. Kazancı ölçmek için geçmiş açık ve kapalı koşullarda doğru teşhise kadar gereken kontrol sayısını, süreyi ve yanlış alarm oranını karşılaştırın.
 
 <a id="model"></a>
 
