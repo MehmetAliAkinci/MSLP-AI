@@ -5,6 +5,7 @@ Read the [team workflow skill](.agents/skills/mslp-team-workflow/SKILL.md) befor
 ## Project context
 
 - The [README](README.md#main-research-direction) defines the current research goal and acceptance criteria. The first experiment compares whether a stationary IMU benefits from recalling a strategy when conditions go A → B → A. The recorded gyro result is the baseline evidence for the prototype. Cross-session adaptation and XY accuracy still need validation.
+- The [team roadmap](ROADMAP.md) defines work packages, review owners and proposed interfaces for the four-person pilot. Check it before taking a task that overlaps another teammate's work.
 - Work in `engineering/` for objectives, experiment selection and persistence, `rpi/` for Pi sensors and runtime, and `console.html` and `rpi/pi_dashboard.py` for the dashboard. Read the [engineering agent guide](docs/AGENT_CORE.md) or [experiment method](docs/EXPERIMENT_ENGINE.md) when changing those paths.
 - Keep the assistant's engineering workflow read-only with respect to hardware. Python validates evidence and sets verdicts. Model output may suggest candidates within the supported operations. Guard against test-data leakage and keep real, archived real, and synthetic results labeled.
 - Coordinate live runs with the teammate using the Pi. Keep RAPTOR idle during sensor access and follow the [demo rehearsal](docs/DEMO_REHEARSAL.md) for live and offline modes. Keep credentials, model weights, raw recordings and local databases out of Git.

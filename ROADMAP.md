@@ -1,6 +1,6 @@
-# MALI · Dört kişilik ekip yol haritası
+# MSLP · Dört kişilik ekip yol haritası
 
-**İlk sürüm hedefi — Raspberry Pi 4 yeniden başlatıldığında MALI, benzer fiziksel koşullarda işe yaramış bir jiroskop sapması tahmin yöntemini hatırlayabilsin. Ekip, bu ilk tercihin yeni bir kayıtta ne kadar işe yaradığını ölçebilsin.**
+**İlk sürüm hedefi — Raspberry Pi 4 yeniden başlatıldığında MSLP, benzer fiziksel koşullarda işe yaramış bir jiroskop sapması tahmin yöntemini hatırlayabilsin. Ekip, bu ilk tercihin yeni bir kayıtta ne kadar işe yaradığını ölçebilsin.**
 
 Bu belge [proje vizyonunu](README.md) dört haftalık bir pilot çalışmaya dönüştürür. Takvim ilk ekip toplantısıyla başlar. Görevler öneridir ve henüz tamamlanmış sayılmaz. Ekip üyelerinin isimleri kesinleştiğinde K1–K4 kodlarının yanına yazılabilir. Eski [Pi ve RAPTOR deney notları](docs/ROADMAP.md) ayrı tutulur.
 
@@ -42,7 +42,7 @@ Pi kullanımı K3 tarafından koordine edilir. Diğer üç kişi kayıtlarla par
 <a id="k1"></a>
 ### K1 · Mehmet Ali — Sistem mimarisi ve deney yönetimi
 
-**Nihai hedef:** Bir mühendis tek bir deney başlattığında MALI aynı kayıt üzerinde üç yaklaşımı çalıştırır, seçimleri ölçümden önce kaydeder ve her sonucun kaynağını gösterir.
+**Nihai hedef:** Bir mühendis tek bir deney başlattığında MSLP aynı kayıt üzerinde üç yaklaşımı çalıştırır, seçimleri ölçümden önce kaydeder ve her sonucun kaynağını gösterir.
 
 Başlangıç dosyaları — [core.py](engineering/core.py), [experiments.py](engineering/experiments.py), [tools.py](engineering/tools.py), [test_engineering.py](tests/test_engineering.py).
 
@@ -88,7 +88,7 @@ Başlangıç dosyaları — [pi_record.py](rpi/pi_record.py), [datasets.py](engi
 <a id="k4"></a>
 ### K4 · Kalıcı hafıza ve karar ekranı
 
-**Nihai hedef:** Pi yeniden başladığında MALI önceki deneyimi bulabilsin. Kullanıcı bir öneriden o öneriyi destekleyen oturumlara ve varsa geri çekilme sebebine ulaşabilsin.
+**Nihai hedef:** Pi yeniden başladığında MSLP önceki deneyimi bulabilsin. Kullanıcı bir öneriden o öneriyi destekleyen oturumlara ve varsa geri çekilme sebebine ulaşabilsin.
 
 Başlangıç dosyaları — [store.py](engineering/store.py), [console.html](console.html) ve [ajan komutları](docs/AGENT_CORE.md).
 
