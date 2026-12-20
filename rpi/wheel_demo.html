@@ -66,6 +66,14 @@ details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}summary
 <div class="choice"><div><small>With prior cases</small><b id="remembered"></b></div><div><small>With empty history</small><b id="baseline"></b></div></div>
 <div class="table-wrap pad"><table><thead><tr><th>Feasible strategy</th><th>Before</th><th>After</th><th>Final distance</th><th>Outcome</th><th>Evidence runs</th></tr></thead><tbody id="ranking"></tbody></table></div>
 <p id="strategy-note" class="muted pad"></p></section>
+<section class="card pad" id="joint" hidden>
+<div class="row"><h2>Sensor agreement</h2><span class="status" id="fault-status"></span></div>
+<p class="pad muted" id="fault-note"></p>
+<div class="table-wrap pad"><table><thead><tr><th>Window</th><th>IMU</th><th>Camera</th><th>Encoders</th><th>Camera trust</th><th>Event</th></tr></thead><tbody id="fault-trace"></tbody></table></div>
+<div id="motion-summary" hidden class="pad"><h3>Simulated locked-wheel recovery</h3>
+<div class="table-wrap pad"><table><thead><tr><th>Comparison</th><th>First strategy</th><th>Attempts</th><th>Final distance</th><th>Outcome</th></tr></thead><tbody id="motion-arms"></tbody></table></div>
+<p class="pad muted" id="motion-note"></p></div>
+</section>
 <section class="card pad model"><div class="row"><h2>Advisory inference</h2><span id="model" class="status"></span></div><p id="input-frame" class="muted" hidden></p><p id="decision"></p><p class="muted" id="next"></p>
 <details><summary>Run timeline</summary><pre id="events"></pre></details>
 <details><summary>System instructions and model input</summary><pre id="prompt"></pre></details>
@@ -171,6 +179,39 @@ function renderMission(run) {
     byId("mission-note").textContent = (paths.length ? "R Robot · P Person · N North viewpoint · S South viewpoint. "
         : "No reachable observation point. ") + "Simulated map. No motion is sent to the robot.";
 }
+function fillTable(id, rows) {
+    byId(id).replaceChildren(...rows.map(values => {
+        const row = document.createElement("tr");
+        for (const value of values) row.append(element("td", value));
+        return row;
+    }));
+}
+function renderJoint(joint) {
+    byId("joint").hidden = !joint;
+    if (!joint) return;
+    const {latest, trace, flow} = joint.fault;
+    byId("fault-status").textContent = classify(latest.status);
+    const subject = latest.suspected_sensor || latest.suspected_side;
+    const lastFlow = flow.at(-1);
+    byId("fault-note").textContent = (subject ? "Inspect " + subject + ". " : "") +
+        "Latest background flow " + (lastFlow.dx_px == null ? "unavailable" : number(lastFlow.dx_px, 1) + " px") +
+        " · " + lastFlow.inliers + " matching features.";
+    const vote = value => value === 1 ? "Left" : value === -1 ? "Right" : value === 0 ? "Still" : "—";
+    fillTable("fault-trace", trace.map(row => [
+        number(row.t_s, 3) + " s", vote(row.votes.imu), vote(row.votes.camera), vote(row.votes.encoders),
+        number(row.trust.camera), row.event || classify(row.status)
+    ]));
+    const motion = joint.motion;
+    byId("motion-summary").hidden = !motion;
+    if (!motion) return;
+    const comparisons = {fixed:"Fixed strategy", cold:"Without memory", warm:"With memory"};
+    fillTable("motion-arms", Object.entries(motion.A2).map(([name, result]) => [
+        comparisons[name], labels[result.first] || "Re-estimate", result.attempts,
+        number(result.distance_m, 3) + " m", result.reached ? "Reached" : "Missed"
+    ]));
+    byId("motion-note").textContent = "Same simulated A2 target for each comparison. Control target " +
+        motion.unreachable + " under the locked-wheel model.";
+}
 function display(run) {
     renderMission(run);
     byId("empty").hidden = Boolean(run);
@@ -178,7 +219,8 @@ function display(run) {
     if (!run) return;
     byId("case-title").textContent = run.label || run.case_id;
     byId("label").textContent = run.source?.startsWith("synthetic") ? "Synthetic replay" : run.source || classify(run.status);
-    byId("strategy").hidden = Boolean(run.mission);
+    renderJoint(run.joint);
+    byId("strategy").hidden = Boolean(run.mission || run.joint);
     const evidence = run.evidence || {};
     byId("reason").textContent = evidence.reason || run.error || "First choice saved. Analysis underway or interrupted.";
     byId("warnings").replaceChildren(...(evidence.warnings || []).filter(warning => warning !== evidence.reason)

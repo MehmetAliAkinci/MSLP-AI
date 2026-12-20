@@ -58,3 +58,9 @@ Run `python3 -m unittest -q tests.test_wheel_advisor` to check the classifier, r
 The live scan uses OpenCV's HOG pedestrian detector on the Pi. Qwen receives candidate count and image positions. Real route planning requires a mapped space and robot localization. This demo uses a fixture map and sends no motion commands. Pixels stay in memory. Only bounded detection summaries and advisory records persist.
 
 The deployed Pi uses the standalone `opencv-python-headless==4.13.0.92` ARM64 wheel extracted under `~/physical_ai/k2-wheel-advisor/vision`, with NumPy from the existing `~/physical_ai/ocr/py` runtime. An installation without the HOG detector reports **Detector unavailable**. The synthetic route controls work without this vision runtime.
+
+## Joint K2 and K3 diagnostics
+
+Choose **K2 + K3 · Isolate a conflicting sensor** to replay synthetic images in which the camera disagrees with the IMU and encoder pair. The same dashboard shows K2's yaw verdict, K3's votes and camera trust over each window, and Qwen's bounded evidence check. Choose **Sensor agreement returns** to see how agreement restores trust. Choose **Diagnose yaw and compare recovery paths** to see K3's simulated locked-wheel outcomes for fixed, empty-history and remembered strategies on the same A2 target.
+
+These scenarios use OpenCV and NumPy. The Pi demo uses its installed vision runtime. The original wheel replays, live snapshots and route preview remain available. K3's calibration and recording instructions are in [K3 IMU calibration](K3_IMU_CALIBRATION.md). The joint diagnostic fixtures do not authorize calibration or infer a live fault side from an unaligned snapshot.

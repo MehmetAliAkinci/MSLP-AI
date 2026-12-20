@@ -153,6 +153,19 @@ def synthetic(shift=4, *, expected=0., yaw=.25):
     return rows
 
 
+def synthetic_sequence(direction, *, recover=False):
+    """Build the shared diagnostic replay, optionally followed by restored evidence."""
+    from dataclasses import replace
+
+    shift, rate = {"left": (4, .25), "right": (-4, -.25), "conflict": (-4, .25), "still": (0, 0.)}[direction]
+    rows = synthetic(shift, yaw=rate)
+    if recover:
+        for i, item in enumerate(synthetic(0, yaw=0.), 3):
+            rows.append(replace(item, window=dict(item.window, t_s=item.window["t_s"] + .75),
+                                frame_ids=(str(i), str(i+1))))
+    return rows
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--demo", required=True, action="store_true")
@@ -161,14 +174,8 @@ if __name__ == "__main__":
     parser.add_argument("--memory", help="Optional SQLite file for synthetic diagnostics")
     parser.add_argument("--brief", action="store_true")
     args = parser.parse_args()
-    shift, rate = {"left": (4, .25), "right": (-4, -.25), "conflict": (-4, .25), "still": (0, 0.)}[args.direction]
-    rows = synthetic(shift, yaw=rate)
+    rows = synthetic_sequence(args.direction, recover=args.recover)
     from .fault_isolation import diagnose
-    if args.recover:
-        from dataclasses import replace
-        for i, item in enumerate(synthetic(0, yaw=0.), 3):
-            rows.append(replace(item, window=dict(item.window, t_s=item.window["t_s"] + .75),
-                                frame_ids=(str(i), str(i+1))))
     report = diagnose(rows, path=args.memory or ":memory:", profile="demo-v1", session=args.direction)
     out = {"source": "SYNTHETIC", "evidence": [asdict(row) for row in rows], "k3": report}
     try:

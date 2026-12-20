@@ -13,7 +13,7 @@ import sqlite3
 import threading
 import time
 
-from engineering import plasticity, search_mission, wheel_cases
+from engineering import joint_replay, plasticity, search_mission, wheel_cases
 from engineering.providers import OpenAICompatible
 from engineering.wheel_perception import analyze
 
@@ -44,7 +44,7 @@ PROMPT = (
     "Use the measured status. Without a command reference, report observed_only or insufficient_evidence. "
     "Unexpected yaw is a mismatch, not a confirmed wheel fault. The residual is an angle, not distance. "
     "Dark or missing vision cannot corroborate yaw. For drift, check a stationary gyro reference. "
-    "Synthetic replay is simulation. Select a listed evidence check. Issue no motion commands."
+    "Treat sensor or wheel suspicions as evidence for checks. Synthetic replay is simulation. Select a listed check. Issue no motion commands."
 )
 
 
@@ -56,6 +56,9 @@ def request_for(evidence, source, hardware=None):
     status = evidence["status"]
     assessments = list(dict.fromkeys((status, "insufficient_evidence")))
     checks = OPTIONS[status]
+    k3 = evidence.get("k3", {}).get("latest")
+    if k3:
+        checks = tuple(dict.fromkeys((k3["next_check"], *checks)))
     schema = {"type": "object", "additionalProperties": False,
               "required": ["assessment", "next_check"], "properties": {
                   "assessment": {"type": "string", "enum": assessments},
@@ -66,6 +69,9 @@ def request_for(evidence, source, hardware=None):
     facts.update(source=source, allowed_checks={key: CHECKS[key] for key in checks},
                  observation_columns=columns,
                  observations=[[row[key] for key in columns] for row in evidence["windows"][-3:]])
+    if k3:
+        facts["sensor_diagnostic"] = {key: k3[key] for key in (
+            "status", "votes", "suspected_sensor", "suspected_side", "next_check")}
     if hardware is not None:
         facts["live_snapshot"] = hardware
     messages = [{"role": "system", "content": PROMPT}, {"role": "user", "content": json.dumps(facts, ensure_ascii=False)}]
@@ -227,6 +233,8 @@ class Demo:
         with self.lock:
             active = {**self.active, "events": list(self.active["events"])} if self.active else None
         cases = {**wheel_cases.CASES, **search_mission.CASES}
+        if joint_replay.vision_available():
+            cases.update(joint_replay.CASES)
         if self.live:
             cases["live"] = "Live · Pi sensor snapshot"
             cases["search_live"] = "Live · Scan for a person"
@@ -234,7 +242,10 @@ class Demo:
                 "model_enabled": self.infer is not None, "runs": self.store.recent()}
 
     def submit(self, case, use_model, selected_frame=None):
-        if case not in wheel_cases.CASES and case not in search_mission.CASES and not (
+        if case in joint_replay.CASES:
+            if not joint_replay.vision_available():
+                return False
+        elif case not in wheel_cases.CASES and case not in search_mission.CASES and not (
                 self.live and (case == "live" or (case == "search_live" and selected_frame))):
             return False
         with self.lock:
@@ -274,6 +285,10 @@ class Demo:
                 evidence = {"status": status, "reason": status.replace("_", " ").capitalize()}
                 source, context, feasible = mission["source"], None, ()
                 report["mission"] = mission
+            elif case in joint_replay.CASES:
+                self.stage("Computing optical flow and sensor votes")
+                evidence, report["joint"] = joint_replay.replay(case, self.store.path)
+                label, source, context, feasible = joint_replay.CASES[case], joint_replay.SOURCE, None, ()
             elif case == "live":
                 evidence, hardware = live_snapshot(self.preview, selected_frame[1] if selected_frame else None)
                 if hardware["camera"].get("frame_id"):
@@ -302,7 +317,7 @@ class Demo:
                               "next_check": {"type": "string", "enum": actions}}}
             else:
                 messages, schema = request_for(evidence, source, report.get("hardware"))
-                actions = OPTIONS[evidence["status"]]
+                actions = schema["properties"]["next_check"]["enum"]
             instructions = search_mission.CHECKS if is_search else CHECKS
             report["request"] = {"messages": messages, "schema": schema}
             run_id = self.store.create(report)
