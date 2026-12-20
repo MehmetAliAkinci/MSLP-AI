@@ -1,0 +1,7 @@
+# K3 · Kamera yönü ve eşzamanlı kanıt
+
+- Sorumlu Mehmet Ali. Hedef dal feat/k3-sensor-evidence. Referans main 29be115 ve K2 85680e6. Git referans yazımı engelli, feature/physical üzerinde yalnız yeni dosyalar. IMU montaj dönüşümü Claude'a ait.
+- Kapsam · K2 Preview kare çiftlerinden yön çıkarımı, komut ve gövde jiroskobu zaman kontrolü, doğrulanmış teker eşlemesi. Kabul için K2 Window ve analyze ile iki yön, eksik referans, çelişki ve karanlık denenecek. Ham kareler saklanmaz. Pi kullanılmayacak.
+- Dosyalar · engineering/optical_flow.py, engineering/sensor_evidence.py, tests/test_k3_evidence.py, docs/K3_SENSOR_EVIDENCE.md ve bu not. K2 paylaşılan Preview üzerinden from_preview çağırabilir. Komutun süresi, montajı doğrulanmış gyro ve eşlenmiş teker hızları üretici tarafından sağlanır.
+- python -m unittest -q önceki ara sürümde 286 test, 2 K2 testi atlandı. Son yön kontrolüyle python -m unittest -q tests.test_k3_evidence 10 test, aynı 2 test atlandı. K2 85680e6 kopyasında python -m unittest -q tests.test_k3_evidence tests.test_wheel_advisor.WheelEvidenceTests 14/14 geçti. K2 request_for çıktısı kontrol edildi. Gerçek model çalıştırılmadı.
+- Sentetik dört kare ile iki yönde 4 px kayma, ±7,162° bütünleşik jiroskop kalanı. Ters işaret sensor_disagreement, komutsuz observed_only. K2 teker tarafı atamadı. Pi, fiziksel kalibrasyon ve canlı dashboard entegrasyonu bekliyor. K2 kaynakları değiştirilmedi.
