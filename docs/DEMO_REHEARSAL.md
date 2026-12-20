@@ -29,4 +29,4 @@ Review Objectives and Memory. If rehearsed, exit the interactive assistant with 
 
 ## Fallback
 
-If the device disconnects, open the local console.html file. Only the recorded trial is shown offline. Full dashboard opens the earlier controls at /classic when connected. A saved source snapshot is in backups/mali-pre-demo-20261220-101253.zip. It does not contain the Pi databases, model weights or credentials.
+If the device disconnects, open the local console.html file. Motion demo and Recorded trial work offline. The saved Qwen suggestion is from a synthetic wheel experiment. Select Replay path to show the turn. The live Run with model control needs an updated assistant. Full dashboard opens the earlier controls at /classic when connected. A saved source snapshot is in backups/mali-pre-demo-20261220-101253.zip. It does not contain the Pi databases, model weights or credentials.

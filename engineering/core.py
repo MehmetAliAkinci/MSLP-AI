@@ -363,13 +363,14 @@ class Core:
         real = o["source"] == "REAL_SENSOR"
         conditions = {"temperature_c": o["temperature_c"], "horizon_s": o["horizon_s"], "at_rest": "assumed", "source": o["source"]}
         winner, verdict = o["winner"], o["verdict"]
+        self.store.record_trial(quantity, o, experiment)
         evidence = {"solution": o["recommended"], "versus_incumbent": o["versus_incumbent"], "metrics": o["metrics"], "targets": o["targets"]}
         if verdict in ("IMPROVED", "KEEP_CURRENT"):
             self.store.remember("solution", quantity, o["profile"], f"{o['recommended']} is recommended for a {o['horizon_s']:.0f} s hold", real, conditions, evidence, experiment)
         else:
             self.store.remember("rejected", quantity, o["profile"], f"{winner} did not beat {o['incumbent']} for a {o['horizon_s']:.0f} s hold ({verdict.lower().replace('_', ' ')})",
                                 real, conditions, {**evidence, "solution": winner}, experiment)
-            self.store.withdraw(quantity, o["profile"], winner)
+            self.store.withdraw(quantity, o["profile"], winner, conditions)
             goal["failed_approaches"].append({"step": "solution:" + quantity, "reason": f"{winner}: {verdict}", "utc": utc()})
         goal["best_solution"][quantity] = {"solution": o["recommended"], "status": "tested on withheld data", "verdict": verdict, "estimate": o["current_estimate"],
                                            "unit": o["unit"], "rms": o["metrics"][o["recommended"]]["rms"], "experiment": experiment}
@@ -514,6 +515,17 @@ class Core:
         """Answer an engineering command, or None if the text is not one."""
         text = line.strip()
         low = " ".join(text.lower().split()).rstrip(".")
+        if low == "motion learning":
+            from . import motion_learning as ml
+            self.progress("Comparing simulated strategies and requesting a model suggestion")
+            report = ml.compact(ml.experiment(self.base / "motion_demo.sqlite3", self.router))
+            self.check_cancel()
+            if self.live:
+                self.live.update(motion_learning=report)
+            return json.dumps(report, ensure_ascii=False)
+        if low == "motion demo":
+            from . import motion
+            return json.dumps(motion.summary(motion.replay(motion.demo())), ensure_ascii=False)
         m = re.fullmatch(r"(pause|resume|stop|retry|recheck) objective (\d+)", low)
         if m:
             return self.control(m[1], int(m[2]))
