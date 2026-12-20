@@ -6,6 +6,8 @@ Imagine an engineer working on sensor fusion. Each time the robot starts, MSLP c
 
 **[Project summary and measured results](docs/PROJECT_SUMMARY.md)** · [Demo guide](docs/DEMO_REHEARSAL.md) · [Engineering commands](docs/AGENT_CORE.md) · [Earlier PC experiments](docs/PC_REFERENCE.md)
 
+**[Four-person team roadmap · Türkçe](ROADMAP.md)** — responsibilities, weekly deliverables and acceptance tests for the first four weeks.
+
 ## Main research direction
 
 We use neuroplasticity as inspiration for how MSLP changes its decisions through experience. The first thing MSLP will learn is **which estimation method to recommend under which conditions**. The learning state lives in a versioned record of experiments and outcomes. Qwen can propose candidates. Measured performance determines which recommendations gain or lose support. This design requires no retraining of Qwen.
@@ -159,4 +161,4 @@ Physical AI agent on the Pi 4: `python pi4.py --agent`. See [DEMO_GUIDE.md](docs
 Step-by-step diagnosis: `python pi4.py --investigate`. See [INVESTIGATION.md](docs/INVESTIGATION.md).
 Signs, Wi-Fi names and kind of place: `python pi4.py --explore`, or continuously with `--explore --watch --wifi-sudo`. See [ENVIRONMENT.md](docs/ENVIRONMENT.md).
 
-Pi 4 (forge-pi): run `python pi4.py` from Windows when RAPTOR is idle. See [ROADMAP.md](docs/ROADMAP.md).
+Pi 4 (forge-pi): run `python pi4.py` from Windows when RAPTOR is idle. See [earlier Pi and RAPTOR experiment notes](docs/ROADMAP.md).
