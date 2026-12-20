@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MSLP · K4 Teker Hafızası Demo Raporu (v2)</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#091117;color:#ebf2f7;font:14px/1.5 system-ui,"Segoe UI",sans-serif;--panel:#101c25;--line:#293b46;--muted:#9fb2c0;--ok:#6be4c5;--warn:#ffc987;--bad:#ff8f8f}
+  main{max-width:1120px;margin:0 auto;padding:24px 20px 44px}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  h1{font-size:20px;margin:0;letter-spacing:-.3px}
+  h2{font-size:15px;margin:0 0 10px;color:#dbe7ef}
+  .sub{color:var(--muted);font-size:12px}
+  .push{margin-left:auto}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+  button,label.btn{border:1px solid #364b58;background:#15232c;color:#dbe7ef;border-radius:8px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+  button:hover,label.btn:hover{border-color:var(--ok)}
+  button.primary{background:var(--ok);color:#082822;border-color:var(--ok);font-weight:700}
+  input[type=file]{display:none}
+  .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font:600 11px/1.4 ui-monospace,Consolas,monospace;text-transform:uppercase;letter-spacing:.6px;border:1px solid var(--line);background:#14222c}
+  .badge.ok{color:var(--ok);border-color:#245a50;background:#11302b}
+  .badge.warn{color:var(--warn);border-color:#5a4624;background:#322614}
+  .badge.bad{color:var(--bad);border-color:#613030;background:#351919}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+  .full{grid-column:1 / -1}
+  .qnum{font:700 11px ui-monospace,Consolas,monospace;color:var(--ok);text-transform:uppercase;letter-spacing:1px}
+  .val{font-size:18px;font-weight:650;margin:6px 0 4px}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:9px 10px;border-top:1px solid var(--line);text-align:left;vertical-align:top}
+  th{color:var(--muted);font-weight:600;font-size:12px;border-top:0}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  .note{margin-top:10px;color:var(--muted);font-size:12px}
+  footer{margin-top:18px;color:var(--muted);font-size:12px}
+  @media(max-width:760px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>MSLP · K4 Teker Hafızası Gösterim Panosu (v2)</h1>
+      <div class="sub">Çevrimdışı statik görüntüleyici · Mevcut <code>console.html</code> dosyasından tamamen bağımsızdır</div>
+    </div>
+    <span class="push badge warn" id="srcBadge">VERİ KAYNAĞI: SENTETİK</span>
+  </header>
+
+  <div class="bar">
+    <label class="btn" for="fileInput">JSON Yükle (<code>k4_demo.json</code>)</label>
+    <input id="fileInput" type="file" accept=".json,application/json">
+    <button class="primary" id="sampleBtn" type="button">Gömülü Örnek JSON</button>
+    <span class="sub" id="statusMsg">Komut: <code>python3 -m engineering.wheel_demo --json &gt; k4_demo.json</code></span>
+  </div>
+
+  <div class="row">
+    <span class="badge" id="restartBadge">RESTART: BEKLİYOR</span>
+    <span class="badge" id="idemSameBadge">TEKRAR (AYNI ID): BEKLİYOR</span>
+    <span class="badge" id="idemNewBadge">TEKRAR (YENİ ID): BEKLİYOR</span>
+    <span class="badge" id="freezeBadge">A2 HAFIZA DONDURMA: BEKLİYOR</span>
+  </div>
+
+  <section class="grid">
+    <article class="panel">
+      <div class="qnum">1 · Robot ne gözledi?</div>
+      <div class="val" id="q1Title">—</div>
+      <div class="sub" id="q1Detail">—</div>
+    </article>
+    <article class="panel">
+      <div class="qnum">2 · Hangi yöntemi neden seçti?</div>
+      <div class="val" id="q2Title">—</div>
+      <div class="sub" id="q2Detail">—</div>
+    </article>
+    <article class="panel">
+      <div class="qnum">3 · Hedefe ne kadar yaklaştı?</div>
+      <div class="val" id="q3Title">—</div>
+      <div class="sub" id="q3Detail">—</div>
+    </article>
+    <article class="panel">
+      <div class="qnum">4 · Sonraki tercih nasıl değişti?</div>
+      <div class="val" id="q4Title">—</div>
+      <div class="sub" id="q4Detail">—</div>
+    </article>
+
+    <article class="panel full">
+      <h2>A2 Üç Kollu Adil Karşılaştırma (Aynı başlangıç d0=0.35 m, hafıza dondurulmuş)</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Yöntem Kolu</th>
+            <th>İlk Seçim</th>
+            <th>Sonuç</th>
+            <th>Son Mesafe (m)</th>
+            <th>Deneme</th>
+            <th>Sınır İhlali</th>
+            <th>Durum</th>
+          </tr>
+        </thead>
+        <tbody id="a2Body"></tbody>
+      </table>
+      <div class="note">Kural: A2 değerlendirmesi boyunca hafıza dondurulur (<code>EVALUATED_FROZEN</code>); puanlar 0.60'ta sabit kalır, test verisi sızmaz.</div>
+    </article>
+  </section>
+
+  <footer>MSLP donanıma komut yazmaz. Bu görünüm izlenebilir yazılım benzetimi sonuçlarını gösterir.</footer>
+</main>
+
+<script>
+"use strict";
+const SAMPLE = {
+  source: "synthetic",
+  observed: {
+    summary: "Sol teker kilit şüphesi (düz komut + beklenmedik sapma)",
+    detail: "Sentetik iz genişliği b=0.40 m, başlangıç (0,0), hedef (0.20,0.20) m; gizli arıza etiketi kapalı."
+  },
+  decision: {
+    selected_before: "fixed_short_arc (0.50) → A2'de target_arc (0.60)",
+    reason: "A2 hafızalı kol ['DEC-A1-01', 'DEC-A1-02'] oturumlarına dayanarak target_arc seçti."
+  },
+  outcome: {
+    d_end_m: 0.03,
+    reached: true,
+    detail: "A1: sabit 0.40→0.20m (0.45), hedef 0.40→0.02m (0.60). A2: hafızalı 1. denemede ulaştı."
+  },
+  next_preference: {
+    summary: "sabit=0.45 | hedef=0.60 | yeniden=0.50",
+    detail: "A2 boyunca hafıza donduruldu (EVALUATED_FROZEN); N2 normale dönünce A geçmişi korundu."
+  },
+  checks: {
+    restart_ok: true,
+    idempotency_same_id_ok: true,
+    idempotency_new_id_ok: true,
+    freeze_ok: true
+  },
+  a2_arms: [
+    { arm: "Sabit yöntem", first_choice: "fixed_short_arc", reached: false, d_end_m: 0.17, attempts: 1, violation: false, status: "EVALUATED_FROZEN" },
+    { arm: "Boş DB (geçmişsiz)", first_choice: "fixed_short_arc", reached: true, d_end_m: 0.03, attempts: 2, violation: false, status: "EVALUATED_FROZEN" },
+    { arm: "Hafızalı (dondurulmuş)", first_choice: "target_arc", reached: true, d_end_m: 0.03, attempts: 1, violation: false, status: "EVALUATED_FROZEN" }
+  ]
+};
+
+const $ = id => document.getElementById(id);
+function setBadge(el, text, cls){ el.textContent = text; el.className = "badge " + cls; }
+function bState(v){ return v === true ? ["GEÇTİ","ok"] : v === false ? ["KALDI","bad"] : ["BEKLİYOR","warn"]; }
+
+function render(d) {
+  const src = String(d.source || "synthetic").toLowerCase();
+  if (src.includes("arch")) setBadge($("srcBadge"), "VERİ KAYNAĞI: ARŞİVLENMİŞ GERÇEK", "ok");
+  else if (src.includes("real")) setBadge($("srcBadge"), "VERİ KAYNAĞI: GERÇEK", "ok");
+  else setBadge($("srcBadge"), "VERİ KAYNAĞI: SENTETİK", "warn");
+
+  const c = d.checks || {};
+  const [rt, rc] = bState(c.restart_ok); setBadge($("restartBadge"), "RESTART: " + rt, rc);
+  const [s1t, s1c] = bState(c.idempotency_same_id_ok); setBadge($("idemSameBadge"), "TEKRAR (AYNI ID): " + s1t, s1c);
+  const [s2t, s2c] = bState(c.idempotency_new_id_ok); setBadge($("idemNewBadge"), "TEKRAR (YENİ ID): " + s2t, s2c);
+  const [ft, fc] = bState(c.freeze_ok); setBadge($("freezeBadge"), "A2 DONDURMA: " + ft, fc);
+
+  $("q1Title").textContent = (d.observed && d.observed.summary) || "—";
+  $("q1Detail").textContent = (d.observed && d.observed.detail) || "—";
+  $("q2Title").textContent = (d.decision && d.decision.selected_before) || "—";
+  $("q2Detail").textContent = (d.decision && d.decision.reason) || "—";
+  $("q3Title").textContent = d.outcome ? `d_son = ${d.outcome.d_end_m} m · ${d.outcome.reached ? "Tolerans içi" : "Hedef dışı"}` : "—";
+  $("q3Detail").textContent = (d.outcome && d.outcome.detail) || "—";
+  $("q4Title").textContent = (d.next_preference && d.next_preference.summary) || "—";
+  $("q4Detail").textContent = (d.next_preference && d.next_preference.detail) || "—";
+
+  const tb = $("a2Body");
+  tb.innerHTML = "";
+  for (const a of (d.a2_arms || [])) {
+    const tr = document.createElement("tr");
+    for (const v of [a.arm, a.first_choice, a.reached ? "Ulaştı" : "Ulaşamadı", a.d_end_m, a.attempts, a.violation ? "Var" : "Yok", a.status || "—"]) {
+      const td = document.createElement("td");
+      td.textContent = String(v);
+      tr.appendChild(td);
+    }
+    tb.appendChild(tr);
+  }
+}
+
+$("fileInput").addEventListener("change", async (ev) => {
+  const f = ev.target.files?.[0];
+  if (!f) return;
+  try { render(JSON.parse(await f.text())); $("statusMsg").textContent = "Yüklendi: " + f.name; }
+  catch (e) { $("statusMsg").textContent = "JSON hatası: " + e.message; }
+});
+$("sampleBtn").addEventListener("click", () => { render(SAMPLE); $("statusMsg").textContent = "Gömülü örnek JSON yüklendi."; });
+render(SAMPLE);
+</script>
+</body>
+</html>

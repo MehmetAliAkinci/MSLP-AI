@@ -1,0 +1,23 @@
+# K4 · Kalıcı hafıza, 3 kollu adil karşılaştırma, yedek doğrulama ve demo (v2)
+
+- **Owner and branch** · K4 · `feat/wheel-memory-demo`
+- **Goal and acceptance check** · `ROADMAP.md` Bölüm 2 (K4), Bölüm 3 (Plastisite & Adil karşılaştırma), Bölüm 4 (Veri sözleşmesi) ve Bölüm 5 (Yedek plan) gereksinimlerini eksiksiz karşılamak. Kabul: iki aşamalı kalıcı SQLite yazımı, `data_origin` izolasyonu, `weight_history` sürüm geçmişi, aynı ve yeni `decision_id` replay'inde sıfır çift güncelleme ve sıfır yetim `PENDING`, A2'de `freeze_memory=True` (`EVALUATED_FROZEN`) ile 3 kollu karşılaştırma, `N`/`N2` DB kaydı, 15 sn kompakt Türkçe terminal panosu ve IMU yedek plan doğrulaması.
+- **Status and changes, with repo-relative paths** ·
+  - `engineering/wheel_store.py`: WAL + `foreign_keys=ON`, açılışta `PENDING -> INTERRUPTED` kurtarma, `context_weights(context_key, data_origin, method_id)` köken izolasyonu, append-only `weight_history`, atomik `INSERT OR IGNORE` idempotency, `EVALUATED_FROZEN` durumu, rekürsif yasaklı anahtar filtresi ve `NaN`/`Inf`/`bool` kalkanları.
+  - `engineering/wheel_demo.py`: DB'ye yazılan `N -> A1-01/02 -> B -> Negatif-1/2 -> Restart -> Tekrar-1/2 -> A2 (3 kol, donuk) -> N2` akışı; varsayılan 16 satırlık UTF-8 Türkçe kompakt pano + `--verbose` + `--json`.
+  - `engineering/k4_imu_fallback_check.py`: Mevcut `engineering/store.py` şemasına dokunmadan IMU yedek planı yeniden açılış ve `remember`/`recall` tekillik doğrulayıcısı.
+  - `tests/test_wheel_k4.py`: 13 birim ve negatif regresyon testi.
+  - `docs/k4_demo_view.html`: `console.html`'den bağımsız çevrimdışı Türkçe HTML demo panosu.
+  - `docs/K4_TEST_TABLOSU.md` ve `docs/K4_ENTEGRASYON_SOZLESMESI.md`: Senaryo test tablosu ve K1/K2/K3 entegrasyon rehberi.
+- **Decisions and dependencies, including shared interfaces** ·
+  - Sabit adaylar: `("fixed_short_arc", "target_arc", "reestimate_step")`.
+  - K4 → K2: `recall_for_context(context, candidates, data_origin=...)` → `weights_before, update_count, evidence_ids`.
+  - K1/K2 → K4: `record_decision(...)` + `record_outcome(..., freeze_memory=...)`.
+  - `console.html` ve `engineering/store.py` kasıtlı olarak değiştirilmedi (mevcut IMU demosunu koruma).
+  - Yerel `.db`/`.sqlite*` dosyaları Git'e eklenmez.
+- **Verification, with commands, results and pending checks** ·
+  - `python3 -m unittest tests.test_wheel_k4 -v` → 13/13 GEÇTİ.
+  - `python3 -m engineering.wheel_demo` → Kompakt pano (16 satır, UTF-8 Türkçe) GEÇTİ.
+  - `python3 -m engineering.k4_imu_fallback_check` → 5/5 kontrol GEÇTİ.
+  - Bekleyen: K1 (`wheel_replay.py`) ve K2 (`plasticity.py`) dalları hazır olduğunda ortak entegrasyon testi.
+- **Next action or blocker** · `feat/wheel-memory-demo` dalını push edip K1 (Mehmet Ali) incelemesiyle PR açın; `git status --short --branch` ile `.db` sızıntısı olmadığını doğrulayın.
