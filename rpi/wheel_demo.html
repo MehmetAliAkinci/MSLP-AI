@@ -45,7 +45,7 @@ h2 {font-size: clamp(18px, 2vw, 22px); letter-spacing: -.025em}
 h3 {font-size: 16px; letter-spacing: -.015em}
 .intro p {color: #c4d6e9; max-width: 58ch; margin-top: 13px; font-size: clamp(14px, 2vw, 17px)}
 .layout {display: grid; grid-template-columns: minmax(235px, 290px) minmax(0, 1fr); gap: 18px}
-aside, main {display: grid; align-content: start; gap: 16px; min-width: 0}
+aside, main {display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 16px; min-width: 0}
 .card {background: linear-gradient(147deg, var(--surface), var(--panel)); border: 1px solid var(--line); border-radius: 17px; padding: clamp(15px, 2.3vw, 25px); min-width: 0}
 .pad {margin-top: 14px}
 label {display: block; margin: 14px 0 6px; color: var(--muted)}
@@ -120,12 +120,12 @@ pre {white-space: pre-wrap; overflow-wrap: anywhere; background: #0b1320; paddin
 .motion-grid article[data-outcome="false"] strong {color: var(--amber)}
 .motion-grid p {color: var(--muted); font-size: 12px}
 @media (max-width: 850px) {
-    .layout {grid-template-columns: 1fr}
+    .layout {grid-template-columns: minmax(0, 1fr)}
     aside {grid-template-columns: minmax(0, 1fr) minmax(0, 1fr)}
     #history {max-height: 245px}
 }
 @media (max-width: 540px) {
-    aside, .feed {grid-template-columns: 1fr}
+    aside, .feed {grid-template-columns: minmax(0, 1fr)}
     header .links {gap: 9px; font-size: 13px}
     .summary-grid {gap: 5px; font-size: 12px}
     .summary-grid div {padding: 7px}
@@ -221,7 +221,7 @@ function chart() {
     const left = 42, top = 22, bottom = height - 30, right = width - 14;
     const values = plotted.flatMap(row => [row.gyro_z_rad_s, row.expected_yaw_rad_s]).filter(Number.isFinite);
     const bound = Math.max(.1, ...values.map(Math.abs)) * 1.15;
-    const start = plotted[0].t_s, span = Math.max(1, plotted.at(-1).t_s - start);
+    const start = plotted[0].t_s, span = Math.max(.001, plotted.at(-1).t_s - start);
     const x = t => left + (t - start) / span * (right - left);
     const y = v => bottom - (v + bound) / (2 * bound) * (bottom - top);
     ctx.font = "11px monospace";
@@ -232,7 +232,10 @@ function chart() {
         ctx.strokeStyle = "#405352"; ctx.beginPath(); ctx.moveTo(left, y(v)); ctx.lineTo(right, y(v)); ctx.stroke();
         ctx.fillText(number(v), 0, y(v) + 4);
     }
-    for (const row of plotted) ctx.fillText(number(row.t_s, 0), x(row.t_s) - 4, height - 12);
+    for (const row of plotted) {
+        const tick = Number.isInteger(row.t_s) ? String(row.t_s) : number(row.t_s, 2);
+        ctx.fillText(tick, Math.min(right - ctx.measureText(tick).width, x(row.t_s) - 4), height - 12);
+    }
     for (const [name, color, dash] of [["expected_yaw_rad_s", "#ffcf8a", [5, 5]], ["gyro_z_rad_s", "#a4eccd", []]]) {
         ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = 2; ctx.setLineDash(dash); ctx.beginPath();
         let linked = false;
