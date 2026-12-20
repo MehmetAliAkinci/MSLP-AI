@@ -21,6 +21,7 @@ details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}summary
 @media(max-width:750px){.wrap{padding:0 13px 28px}.layout{grid-template-columns:1fr}aside{grid-template-columns:1fr 1fr}.card{padding:13px}header strong+span{margin-left:5px}}@media(max-width:465px){aside,.choice{grid-template-columns:1fr}}
 .feed{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(160px,1fr);gap:16px;align-items:center;margin:14px 0}.viewfinder{aspect-ratio:4/3;background:#0b1011;border-radius:8px;display:grid;place-items:center;overflow:hidden}.viewfinder>*{grid-area:1/1}.viewfinder canvas{width:100%;height:auto;margin:0}.feed dl{margin:0}.feed dt{color:var(--muted);margin-top:6px}.feed dd{margin:0;font:600 17px var(--mono)}.camera-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.camera-actions label{margin:0}.feed [hidden]{display:none}.camera-actions input{accent-color:var(--mint)}
 @media(max-width:600px){.feed{grid-template-columns:1fr}.feed dl{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:4px 12px}}
+.map-grid{display:grid;grid-template-columns:repeat(13,1fr);gap:3px;margin:14px 0;max-width:670px}.map-cell{aspect-ratio:1.35;display:grid;place-items:center;border-radius:4px;background:#243133;color:var(--ink);font:700 clamp(8px,1.6vw,15px) var(--mono)}.map-cell.wall{background:#0d1415}.map-cell.route{background:#28775e}.map-cell.unselected{background:#345347}.map-cell.goal{outline:1px solid var(--mint);outline-offset:-2px}.map-cell.person{background:#825d2c}.map-cell.start{background:#466987}.route-list{display:flex;gap:14px;flex-wrap:wrap;margin:10px 0}.route-list span{border:1px solid var(--line);padding:5px 8px;border-radius:6px}.route-list .chosen{color:var(--mint);border-color:var(--mint)}
 </style>
 </head>
 <body>
@@ -46,9 +47,14 @@ details{border-top:1px solid var(--line);margin-top:12px;padding-top:8px}summary
 <dt>Contrast · luma σ</dt><dd id="contrast">—</dd>
 <dt>Strong edges</dt><dd id="edges">—</dd>
 <dt>Changed since last frame</dt><dd id="changed">—</dd></dl></div></div>
-<div class="camera-actions"><button id="preview">Start camera</button><button id="analyze-frame" class="primary" disabled>Analyze this frame</button><label><input type="checkbox" id="overlay"> Highlight detail</label></div>
+<div class="camera-actions"><button id="preview">Start camera</button><button id="analyze-frame" class="primary" disabled>Analyze this frame</button><button id="scan-person" disabled>Find person in frame</button><label><input type="checkbox" id="overlay"> Highlight detail</label></div>
 <p class="muted pad" id="camera-state" role="status">Start the preview to see the robot’s view.</p>
 <small>Highlighted tiles contain strong brightness transitions. Analyze this frame sends its measurements and a fresh IMU reading to Qwen.</small>
+</section>
+<section class="card" id="mission" hidden>
+<div class="row"><h2 id="mission-title"></h2><span id="mission-source" class="status"></span></div>
+<div class="map-grid" id="map" role="img" aria-label="Simulation grid with walls, robot, person, and observation routes"></div>
+<div class="route-list" id="routes"></div><p class="muted" id="mission-note"></p>
 </section>
 <section class="card" id="empty"><h2>No analysis selected</h2><p class="muted pad">Choose an observation to see yaw evidence, the assessment, and strategy scores.</p></section>
 <div id="result" hidden>
@@ -112,12 +118,67 @@ function chart() {
     }
 }
 new ResizeObserver(chart).observe(byId("plot"));
+function renderMission(run) {
+    const mission = run?.mission;
+    byId("mission").hidden = !mission;
+    if (!mission) return;
+    byId("mission-source").textContent = mission.source;
+    byId("map").hidden = !mission.grid;
+    byId("map").style.display = mission.grid ? "" : "none";
+    byId("map").replaceChildren();
+    byId("routes").replaceChildren();
+    if (!mission.grid) {
+        byId("mission-title").textContent = "Person search";
+        byId("mission-note").textContent = mission.status !== "ok" ? "Detector unavailable. Try a fresh scan."
+            : mission.boxes.length ? mission.boxes.length + " possible person detection(s). Verify the highlighted frame."
+            : "No candidate in this frame. Try a full-body view in good light.";
+        if (mission.frame_id === frozenFrame) {
+            ctx.putImageData(imageData, 0, 0);
+            ctx.strokeStyle = "#ffcf8a"; ctx.fillStyle = "#ffcf8a"; ctx.lineWidth = 2;
+            ctx.font = "bold 11px monospace";
+            for (const hit of mission.boxes) {
+                const [x,y,w,h] = hit.box;
+                ctx.strokeRect(x,y,w,h);
+                ctx.fillText("Possible person", x, Math.max(12,y-3));
+            }
+        }
+        return;
+    }
+    byId("mission-title").textContent = "Person search route preview";
+    const chosen = run.decision?.next_check;
+    const paths = Object.entries(mission.routes);
+    const marked = new Set(mission.routes[chosen]?.path.map(cell => cell.join(",")) || []);
+    const possible = new Set(paths.flatMap(([,route]) => route.path.map(cell => cell.join(","))));
+    const endpoints = Object.entries(mission.viewpoints);
+    for (const [y, row] of mission.grid.entries()) for (const [x, tile] of [...row].entries()) {
+        const key = x + "," + y;
+        const point = endpoints.find(([, cell]) => cell.join(",") === key);
+        const piece = element("div", key === mission.start.join(",") ? "R" : key === mission.person.join(",") ? "P"
+            : point ? (point[0] === "wide_view" ? "N" : "S") : "");
+        piece.className = "map-cell";
+        if (tile === "#") piece.classList.add("wall");
+        if (possible.has(key)) piece.classList.add(marked.has(key) ? "route" : "unselected");
+        if (point) piece.classList.add("goal");
+        if (piece.textContent === "R") piece.classList.add("start");
+        if (piece.textContent === "P") piece.classList.add("person");
+        byId("map").append(piece);
+    }
+    for (const [id, route] of paths) {
+        const chip = element("span", (id === "wide_view" ? "North" : "South") + " · " + route.steps + " steps · " + route.view + " view");
+        if (id === chosen) chip.className = "chosen";
+        byId("routes").append(chip);
+    }
+    byId("mission-note").textContent = (paths.length ? "R Robot · P Person · N North viewpoint · S South viewpoint. "
+        : "No reachable observation point. ") + "Simulated map. No motion is sent to the robot.";
+}
 function display(run) {
+    renderMission(run);
     byId("empty").hidden = Boolean(run);
     byId("result").hidden = !run;
     if (!run) return;
     byId("case-title").textContent = run.label || run.case_id;
     byId("label").textContent = run.source?.startsWith("synthetic") ? "Synthetic replay" : run.source || classify(run.status);
+    byId("strategy").hidden = Boolean(run.mission);
     const evidence = run.evidence || {};
     byId("reason").textContent = evidence.reason || run.error || "First choice saved. Analysis underway or interrupted.";
     byId("warnings").replaceChildren(...(evidence.warnings || []).filter(warning => warning !== evidence.reason)
@@ -167,7 +228,7 @@ function render(state) {
     byId("connection").textContent = state.host + " · connected";
     byId("camera-panel").hidden = !state.cases.live;
     if (!caseMenu.options.length) {
-        for (const [id, title] of Object.entries(state.cases)) caseMenu.add(new Option(title, id));
+        for (const [id, title] of Object.entries(state.cases)) if (id !== "search_live") caseMenu.add(new Option(title, id));
     }
     if (!requested) byId("stage").textContent = state.active?.stage || "Ready";
     const busy = requested || Boolean(state.active);
@@ -199,14 +260,14 @@ async function poll() {
     }
     setTimeout(poll, 1350);
 }
-async function run(mode, frameId = null) {
+async function run(mode, frameId = null, scenario = caseMenu.value) {
     requested = true;
     updateFrameButton();
     byId("qwen").disabled = true;
     byId("rules").disabled = true;
     byId("stage").textContent = "Submitting observation…";
     try {
-        const headers = {"X-Scenario":caseMenu.value, "X-Inference":mode};
+        const headers = {"X-Scenario":scenario, "X-Inference":mode};
         if (frameId) headers["X-Frame"] = frameId;
         const reply = await fetch("/api/run", {method:"POST", headers,
             signal:AbortSignal.timeout(5000)});
@@ -220,12 +281,14 @@ async function run(mode, frameId = null) {
         requested = false;
     }
 }
-let feed = null, shownFrame = null;
+let feed = null, shownFrame = null, frozenFrame = null;
 const video = byId("video"), ctx = video.getContext("2d");
 const width = video.width, height = video.height, area = width * height;
 const imageData = ctx.createImageData(width, height);
 function updateFrameButton() {
-    byId("analyze-frame").disabled = !shownFrame || !snapshot?.model_enabled || requested || Boolean(snapshot?.active);
+    const unavailable = !shownFrame || !snapshot?.model_enabled || requested || Boolean(snapshot?.active);
+    byId("analyze-frame").disabled = unavailable;
+    byId("scan-person").disabled = unavailable;
 }
 function paint(bytes, meta) {
     if (bytes.length !== area * 1.5) throw Error("Incomplete preview frame.");
@@ -257,7 +320,7 @@ function paint(bytes, meta) {
     updateFrameButton();
 }
 function stopFeed(message) {
-    feed?.abort(); feed = null; shownFrame = null;
+    feed?.abort(); feed = null; shownFrame = null; frozenFrame = null;
     byId("preview").textContent = "Start camera";
     video.hidden = true; byId("camera-placeholder").hidden = false;
     for (const id of ["brightness","contrast","edges","changed"]) byId(id).textContent = "—";
@@ -278,6 +341,7 @@ async function nextFrame(controller) {
 }
 byId("preview").onclick = () => {
     if (feed) return stopFeed("Preview paused.");
+    frozenFrame = null;
     feed = new AbortController();
     byId("preview").textContent = "Stop camera"; byId("camera-state").textContent = "Opening the Pi camera…";
     nextFrame(feed);
@@ -287,6 +351,14 @@ byId("analyze-frame").onclick = () => {
     if (!shownFrame) return;
     caseMenu.value = "live";
     run("qwen", shownFrame);
+};
+byId("scan-person").onclick = () => {
+    if (!shownFrame) return;
+    frozenFrame = shownFrame;
+    feed?.abort(); feed = null; shownFrame = null;
+    byId("preview").textContent = "Resume camera";
+    byId("camera-state").textContent = "Frozen for person scan · " + frozenFrame;
+    run("qwen", frozenFrame, "search_live");
 };
 byId("qwen").onclick = () => run("qwen");
 byId("rules").onclick = () => run("rules");

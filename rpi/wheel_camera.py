@@ -57,11 +57,11 @@ class Preview:
         self.last_request = 0
         self.latest = None
         self.error = None
-        self.history = deque(maxlen=48)
+        self.history = deque(maxlen=16)
 
     def selected(self, frame_id):
         with self.cv:
-            return next((f for f in reversed(self.history) if f["frame_id"] == frame_id), None)
+            return next((f for f in reversed(self.history) if f[1]["frame_id"] == frame_id), None)
 
     def frame(self):
         with self.cv:
@@ -112,7 +112,7 @@ class Preview:
                     if first_frame:
                         self.last_request = last_frame
                     self.latest = (last_frame, raw, features, tiles)
-                    self.history.append(features)
+                    self.history.append((raw, features))
                     self.cv.notify_all()
         except (OSError, RuntimeError, subprocess.SubprocessError) as exc:
             error = str(exc)

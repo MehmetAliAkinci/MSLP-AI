@@ -13,11 +13,12 @@ import sqlite3
 import threading
 import time
 
-from engineering import plasticity, wheel_cases
+from engineering import plasticity, search_mission, wheel_cases
 from engineering.providers import OpenAICompatible
 from engineering.wheel_perception import analyze
 
 from rpi.wheel_camera import Preview
+from rpi.wheel_person import scan
 
 PAGE = Path(__file__).with_name("wheel_demo.html")
 PORT = 8766
@@ -225,14 +226,16 @@ class Demo:
     def snapshot(self):
         with self.lock:
             active = {**self.active, "events": list(self.active["events"])} if self.active else None
-        cases = dict(wheel_cases.CASES)
+        cases = {**wheel_cases.CASES, **search_mission.CASES}
         if self.live:
             cases["live"] = "Live · Pi sensor snapshot"
+            cases["search_live"] = "Live · Scan for a person"
         return {"host": socket.gethostname(), "cases": cases, "active": active,
                 "model_enabled": self.infer is not None, "runs": self.store.recent()}
 
     def submit(self, case, use_model, selected_frame=None):
-        if case not in wheel_cases.CASES and not (case == "live" and self.live):
+        if case not in wheel_cases.CASES and case not in search_mission.CASES and not (
+                self.live and (case == "live" or (case == "search_live" and selected_frame))):
             return False
         with self.lock:
             if self.active:
@@ -257,8 +260,22 @@ class Demo:
         run_id = None
         try:
             self.stage("Collecting live IMU and camera summaries" if case == "live" else "Evaluating synthetic evidence")
-            if case == "live":
-                evidence, hardware = live_snapshot(self.preview, selected_frame)
+            is_search = case in search_mission.CASES or case == "search_live"
+            if is_search:
+                self.stage("Scanning the selected camera frame" if case == "search_live" else "Checking simulated routes")
+                if case == "search_live":
+                    raw, frame = selected_frame
+                    mission = scan(raw, frame["frame_id"])
+                    label = "Live · Scan for a person"
+                else:
+                    mission = search_mission.simulate(case)
+                    label = search_mission.CASES[case]
+                status, actions, facts = search_mission.advisory(mission)
+                evidence = {"status": status, "reason": status.replace("_", " ").capitalize()}
+                source, context, feasible = mission["source"], None, ()
+                report["mission"] = mission
+            elif case == "live":
+                evidence, hardware = live_snapshot(self.preview, selected_frame[1] if selected_frame else None)
                 if hardware["camera"].get("frame_id"):
                     self.stage("Measured camera frame " + hardware["camera"]["frame_id"])
                 self.stage("IMU snapshot · " + hardware["imu"]["status"])
@@ -276,11 +293,21 @@ class Demo:
             report.update(label=label, source=source, evidence=evidence, ranking=ranking, context=context,
                           selected_before=ordered[0] if ordered else None,
                           without_history=baseline[0] if baseline else None)
-            messages, schema = request_for(evidence, source, report.get("hardware"))
+            if is_search:
+                messages = [{"role": "system", "content": search_mission.PROMPT},
+                            {"role": "user", "content": json.dumps(facts)}]
+                schema = {"type": "object", "additionalProperties": False,
+                          "required": ["assessment", "next_check"], "properties": {
+                              "assessment": {"type": "string", "enum": [status]},
+                              "next_check": {"type": "string", "enum": actions}}}
+            else:
+                messages, schema = request_for(evidence, source, report.get("hardware"))
+                actions = OPTIONS[evidence["status"]]
+            instructions = search_mission.CHECKS if is_search else CHECKS
             report["request"] = {"messages": messages, "schema": schema}
             run_id = self.store.create(report)
             self.stage(f"Saved first choice for run {run_id}")
-            decision = {"assessment": evidence["status"], "next_check": OPTIONS[evidence["status"]][0]}
+            decision = {"assessment": evidence["status"], "next_check": actions[0]}
             model = {"status": "disabled", "source": "rules", "raw": None}
             infer_start = time.monotonic()
             if self.infer and use_model:
@@ -298,7 +325,7 @@ class Demo:
             with self.lock:
                 events = list(self.active["events"]) if self.active else []
             report.update(status="complete", model=model, decision=decision, events=events,
-                          next_check=CHECKS[decision["next_check"]], elapsed_s=round(time.monotonic() - started, 2))
+                          next_check=instructions[decision["next_check"]], elapsed_s=round(time.monotonic() - started, 2))
             outcomes = wheel_cases.outcomes(case)
             self.store.finish(run_id, report, outcomes, learn=case in ("a1", "b"))
             self.stage(f"Saved run {run_id}: {evidence['status']} · inference {model['status']}")
@@ -357,7 +384,7 @@ def server_for(demo, port):
             case = self.headers.get("X-Scenario")
             selected_frame = None
             if frame_id is not None:
-                selected_frame = demo.preview.selected(frame_id) if demo.preview and case == "live" else None
+                selected_frame = demo.preview.selected(frame_id) if demo.preview and case in ("live", "search_live") else None
                 if selected_frame is None:
                     return self.reply(409, "text/plain", b"Frame expired. Select a new live frame.")
             if (mode not in ("qwen", "rules") or self.headers.get("Content-Length") not in (None, "0")

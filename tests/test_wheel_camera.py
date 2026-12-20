@@ -38,7 +38,7 @@ class CameraTests(unittest.TestCase):
             raw, first, _ = camera.frame()
             self.assertEqual(len(raw), FRAME_BYTES)
             self.assertEqual(camera.frame()[1], first)
-            self.assertEqual(camera.selected(first["frame_id"]), first)
+            self.assertEqual(camera.selected(first["frame_id"]), (raw, first))
             opener.assert_called_once()
             with camera.cv:
                 camera.last_request = 0
@@ -52,7 +52,7 @@ class CameraTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             demo = Demo(Store(Path(tmp) / "db"), live=True)
             features = {"frame_id": "selected", "status": "FRAME_RECEIVED", "edge_pct": 12}
-            demo.preview.history.append(features)
+            demo.preview.history.append((bytes(FRAME_BYTES), features))
             with server_for(demo, 0) as server:
                 url = f"http://127.0.0.1:{server.server_port}"
                 worker = threading.Thread(target=server.serve_forever)
@@ -75,7 +75,7 @@ class CameraTests(unittest.TestCase):
                     with patch.object(demo, "submit", return_value=True) as submit:
                         with post("/api/run", {**headers, "X-Frame": "selected"}) as reply:
                             self.assertEqual(reply.status, 202)
-                        submit.assert_called_once_with("live", True, features)
+                        submit.assert_called_once_with("live", True, (bytes(FRAME_BYTES), features))
                 finally:
                     server.shutdown()
                     worker.join()

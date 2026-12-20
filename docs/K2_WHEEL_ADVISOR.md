@@ -48,3 +48,13 @@ python3 -B -m rpi.pi_wheel_demo --no-model --database /tmp/mslp-k2-replay.sqlite
 The default database on the Pi is `~/physical_ai/k2_wheel_demo.sqlite3`. The UI listens on loopback port 8766. Local inference defaults to cached Qwen3 0.6B on a separate loopback port, 11506. Use `--model-size 1.7` to prefer Qwen3 1.7B when the Pi has headroom. Temperature or memory limits can trigger the rules fallback, which the page records.
 
 Run `python3 -m unittest -q tests.test_wheel_advisor` to check the classifier, ranking and persistence, model response validation, and local HTTP workflow.
+
+## Person search and route preview
+
+- **Live camera** — Start the preview and ask a teammate to stand where their full body is visible. Click **Find person in frame**. The browser freezes the selected frame and draws amber boxes around possible detections. Open **Advisory inference** for Qwen's next check, then click **Resume camera** to scan again. The detector can miss a person, especially with partial views or poor lighting. It estimates image position only. It does not identify individuals or measure distance.
+- **Simulated route** — Choose **Search demo · Route to an observation point**, then **Analyze with Qwen**. The map shows the robot (R), a simulated person (P) and two observation points (N and S). Python computes shortest paths around obstacles and excludes the person's cell. Qwen receives route length and view quality and selects a recommendation from the verified routes or hold. The selected route is highlighted after inference.
+- **Blocked passage** — Choose **Search demo · Passage blocked** and run the analysis. No route is offered. The decision is to hold and ask the operator to review the map.
+
+The live scan uses OpenCV's HOG pedestrian detector on the Pi. Qwen receives candidate count and image positions. Real route planning requires a mapped space and robot localization. This demo uses a fixture map and sends no motion commands. Pixels stay in memory. Only bounded detection summaries and advisory records persist.
+
+The deployed Pi uses the standalone `opencv-python-headless==4.13.0.92` ARM64 wheel extracted under `~/physical_ai/k2-wheel-advisor/vision`, with NumPy from the existing `~/physical_ai/ocr/py` runtime. An installation without the HOG detector reports **Detector unavailable**. The synthetic route controls work without this vision runtime.
