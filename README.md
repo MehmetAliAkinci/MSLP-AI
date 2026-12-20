@@ -59,6 +59,8 @@ Open [the local dashboard](http://127.0.0.1:8765/) once the Pi reports it is rea
 
 For team branches, reviews and agent handoffs, see the [shared team instructions](AGENTS.md).
 
+For the K2 wheel replay, Pi connection and Qwen decision log, see the [wheel advisory demo](docs/K2_WHEEL_ADVISOR.md).
+
 | Path | Contents |
 | --- | --- |
 | `pi4.py`, `pi_setup.py` | Windows launcher, Pi deployment and model setup |

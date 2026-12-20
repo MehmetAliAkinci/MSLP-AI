@@ -1,0 +1,13 @@
+# K2 wheel perception and Qwen advisory demo
+
+- Owner and branch · K2 on `feat/k2-wheel-advisor`.
+- Goal · Run a replay of simulated IMU and camera evidence on the Pi. Detect unexpected yaw, show drift and context-specific strategy scores, and log a bounded Qwen assessment in a browser.
+- Scope · Wheel evidence, advisory inference, and a standalone loopback web app. The simulated harness supplies feasible strategy IDs and outcomes. K1 owns geometry and live recovery planning. K3 owns encoder and mounting verification.
+- Acceptance · A1 updates preference once, B leaves A unchanged, and A2 compares remembered and empty histories on the same synthetic case. A real local Qwen response and its evidence appear in the Pi-hosted UI.
+- Status · Against `main` at `29be115`, implemented the timed evidence checks and ranking in `engineering/` and the Pi dashboard in `rpi/pi_wheel_demo.py` and `rpi/wheel_demo.html`. The [demo guide](../K2_WHEEL_ADVISOR.md) describes the SSH tunnel and replay sequence.
+- Decisions · Preserve the Python evidence verdict separately from Qwen's constrained advisory decision. Record synthetic and live sources distinctly. A2 compares the same fixture outcomes with and without memory and leaves scores unchanged.
+- Pi verification · `forge-pi` serves the dashboard over a loopback SSH tunnel on port 8766. A1 used cached Qwen3 1.7B, returned `unexpected_turn` and `repeat_observation`, and saved target-aware arc at 0.60. After restarting the service, A2 chose target-aware arc versus short arc with empty memory. Chrome rendered both runs.
+- Live limits · The camera returned a frame. One IMU snapshot returned an I/O error and Qwen correctly returned insufficient evidence. A separate read-only retry returned 50 MPU6500 samples. The live snapshot now retries that transport error once. The current mounting and command references remain unverified.
+- Resource handling · After the Pi guard interrupted a later 1.7B call, switched the default to 0.6B with a compact prompt. The 1.7B variant remains available when resources permit. The app logs fallback decisions.
+- Final Pi result · Qwen3 0.6B accepted a live snapshot with 50 unclipped MPU6500 samples and an OV5647 frame. It returned `insufficient_evidence` and `verify_command` in about 45 seconds including model preparation. Deployment checksums matched the local K2 code.
+- Automated verification · `python3 -m unittest -q` passed all 257 tests. The K2 cases cover expected and unexpected yaw, accumulation, stale gaps, sensor disagreement, response validation, duplicate updates, restart persistence, and loopback HTTP.

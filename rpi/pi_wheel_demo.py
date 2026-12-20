@@ -1,0 +1,362 @@
+"""Loopback-only K2 dashboard for simulated wheel evidence and Pi sensor snapshots."""
+
+import argparse
+from contextlib import closing
+from dataclasses import asdict
+from datetime import datetime, timezone
+from functools import partial
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import socket
+import sqlite3
+import threading
+import time
+
+from engineering import plasticity, wheel_cases
+from engineering.providers import OpenAICompatible
+from engineering.wheel_perception import analyze
+
+PAGE = Path(__file__).with_name("wheel_demo.html")
+PORT = 8766
+
+CHECKS = {
+    "verify_command": "Verify the timestamped steering reference.",
+    "verify_encoder": "Check encoder packet freshness and the measured wheel mapping.",
+    "repeat_observation": "Collect another synchronized observation under the same conditions.",
+    "check_camera": "Check lighting and background feature quality.",
+    "check_gyro_bias": "Verify gyro bias on a confirmed stationary reference.",
+    "monitor": "Continue monitoring the current evidence.",
+}
+OPTIONS = {
+    "unexpected_turn": ("verify_encoder", "repeat_observation", "verify_command"),
+    "drift_warning": ("check_gyro_bias", "repeat_observation"),
+    "sensor_disagreement": ("repeat_observation", "check_camera", "verify_command"),
+    "observed_only": ("verify_command", "repeat_observation"),
+    "insufficient_evidence": ("repeat_observation", "verify_command"),
+    "consistent": ("monitor", "repeat_observation"),
+}
+PROMPT = (
+    "Advise on robot yaw evidence. Return only the assessment and next_check JSON. "
+    "Use the measured status. Without a command reference, report observed_only or insufficient_evidence. "
+    "Unexpected yaw is a mismatch, not a confirmed wheel fault. The residual is an angle, not distance. "
+    "Dark or missing vision cannot corroborate yaw. For drift, check a stationary gyro reference. "
+    "Synthetic replay is simulation. Select a listed evidence check. Issue no motion commands."
+)
+
+
+def utc():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def request_for(evidence, source, hardware=None):
+    status = evidence["status"]
+    assessments = list(dict.fromkeys((status, "insufficient_evidence")))
+    checks = OPTIONS[status]
+    schema = {"type": "object", "additionalProperties": False,
+              "required": ["assessment", "next_check"], "properties": {
+                  "assessment": {"type": "string", "enum": assessments},
+                  "next_check": {"type": "string", "enum": list(checks)},
+              }}
+    facts = {key: evidence[key] for key in ("status", "reason", "corroborated", "accumulated_yaw_deg")}
+    columns = ("t_s", "gyro_z_rad_s", "expected_yaw_rad_s", "flow_direction", "vision_quality")
+    facts.update(source=source, allowed_checks={key: CHECKS[key] for key in checks},
+                 observation_columns=columns,
+                 observations=[[row[key] for key in columns] for row in evidence["windows"][-3:]])
+    if hardware is not None:
+        facts["live_snapshot"] = hardware
+    messages = [{"role": "system", "content": PROMPT}, {"role": "user", "content": json.dumps(facts, ensure_ascii=False)}]
+    return messages, schema
+
+
+def validated(reply, schema):
+    return (isinstance(reply, dict) and set(reply) == set(schema["required"])
+            and all(reply[key] in field["enum"] for key, field in schema["properties"].items()))
+
+
+def live_snapshot():
+    """Summarize an on-demand IMU read and one camera frame without a body-frame assumption."""
+    from rpi import pi_camera, pi_live
+
+    imu = pi_live.read_imu()
+    imu_attempts = [imu["status"]]
+    if imu["status"] == "IO_ERROR":
+        imu = pi_live.read_imu()
+        imu_attempts.append(imu["status"])
+    camera = pi_camera.check()
+    evidence = analyze([])
+    evidence.update(status="observed_only" if imu["status"] == "SAMPLES_RECEIVED" and not imu.get("clipped")
+                    else "insufficient_evidence",
+                    reason="Live snapshot. Body-frame mounting and time-aligned command are unverified.")
+    return evidence, {
+        "imu": {key: imu.get(key) for key in ("status", "gyro_mean_dps", "gyro_scatter_dps", "reads", "clipped")},
+        "imu_attempts": imu_attempts,
+        "camera": {key: camera.get(key) for key in ("status", "luma_mean", "luma_std", "low_contrast")},
+    }
+
+
+class Store:
+    def __init__(self, path):
+        self.path = path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with closing(sqlite3.connect(path)) as db, db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS wheel_runs(
+                    id INTEGER PRIMARY KEY, record TEXT NOT NULL
+                );
+                CREATE TABLE IF NOT EXISTS wheel_weights(
+                    context TEXT NOT NULL, method TEXT NOT NULL, weight REAL NOT NULL,
+                    PRIMARY KEY (context, method)
+                );
+                CREATE TABLE IF NOT EXISTS wheel_updates(
+                    context TEXT NOT NULL, source_case TEXT NOT NULL, method TEXT NOT NULL, run_id INTEGER NOT NULL,
+                    PRIMARY KEY (context, source_case, method)
+                );
+            """)
+
+    def create(self, report):
+        with closing(sqlite3.connect(self.path)) as db, db:
+            return db.execute("INSERT INTO wheel_runs(record) VALUES (?)", (json.dumps(report),)).lastrowid
+
+    def finish(self, run_id, report, outcomes, learn):
+        context = report["context"]
+        updates = []
+        with closing(sqlite3.connect(self.path)) as db, db:
+            db.execute("BEGIN IMMEDIATE")
+            weights = dict(db.execute("SELECT method, weight FROM wheel_weights WHERE context = ?", (context,)))
+            for method, outcome in outcomes.items():
+                score = plasticity.reward(outcome)
+                old = weights.get(method, plasticity.INITIAL)
+                update = {"method": method, **asdict(outcome), "reward": score, "before": old, "after": old}
+                if learn and context and score is not None:
+                    inserted = db.execute("INSERT OR IGNORE INTO wheel_updates VALUES (?, ?, ?, ?)",
+                                          (context, report["case_id"], method, run_id)).rowcount
+                    if inserted:
+                        weights[method] = update["after"] = plasticity.update_weight(old, score)
+                        db.execute("INSERT INTO wheel_weights VALUES (?, ?, ?) ON CONFLICT(context, method)"
+                                   " DO UPDATE SET weight=excluded.weight", (context, method, weights[method]))
+                    update["learned"] = bool(inserted)
+                updates.append(update)
+            report["outcomes"] = updates
+            report["weights_after"] = {item["method"]: weights.get(item["method"], plasticity.INITIAL)
+                                       for item in report["ranking"]}
+            db.execute("UPDATE wheel_runs SET record = ? WHERE id = ?", (json.dumps(report), run_id))
+
+    def history(self, context):
+        with closing(sqlite3.connect(self.path)) as db:
+            weights = dict(db.execute("SELECT method, weight FROM wheel_weights WHERE context = ?", (context,)))
+            evidence = {}
+            for method, run_id in db.execute(
+                "SELECT method, run_id FROM wheel_updates WHERE context = ? ORDER BY run_id DESC", (context,)
+            ):
+                if len(evidence.setdefault(method, [])) < 8:
+                    evidence[method].append(run_id)
+        return weights, evidence
+
+    def recent(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            return [{"id": run_id, **json.loads(record)}
+                    for run_id, record in db.execute("SELECT id, record FROM wheel_runs ORDER BY id DESC LIMIT 16")]
+
+
+def pi_inference(messages, schema, stage, *, preferred="0.6"):
+    """Load cached Qwen on a private port, with the existing Pi resource guard."""
+    import pi4
+    import pi_setup
+    from rpi.pi_assistant import policy, resources
+    from rpi.pi_agent import MODEL_ALIAS
+
+    sizes = ("1.7", "0.6") if preferred == "1.7" else ("0.6",)
+    last_error = "No suitable cached Qwen model or insufficient Pi resources"
+    for size in sizes:
+        tier = policy(resources())
+        if tier not in ("0.6", "1.7") or (size == "1.7" and tier != "1.7"):
+            continue
+        model = pi4.BASE / f"Qwen3-{size}B-Q4_K_M.gguf"
+        if model.is_symlink() or not model.is_file():
+            continue
+        stage(f"Verifying {model.stem}")
+        if pi_setup.digest(model) != pi4.MODELS[size]:
+            continue
+        archive = pi4.BASE / "llama-b13435.tar.gz"
+        if not archive.is_file():
+            raise RuntimeError("The cached Pi llama.cpp runtime is missing")
+        with socket.socket() as probe:
+            probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            probe.bind(("127.0.0.1", 11506))
+        provider = OpenAICompatible("http://127.0.0.1:11506", MODEL_ALIAS, location=socket.gethostname(), timeout=130)
+        result = []
+        def infer(_pid):
+            stage("Running Qwen inference on the Pi")
+            result.append(provider.ask(messages, schema, 80))
+            return True
+
+        stage(f"Loading {model.stem}")
+        guard = {"reserve_mib": 850, "max_temp": 75}
+        try:
+            pi_setup.local(None, (pi4.runtime(), model), infer, port=11506, guard=guard,
+                           server_args=("-t", "2", "-c", "1024", "-np", "1", "-b", "128", "-ub", "128"))
+        except RuntimeError as exc:
+            if not guard.get("memory_stop"):
+                raise
+            last_error = str(exc)
+            continue
+        return model.stem, result[0]
+    raise RuntimeError(last_error)
+
+
+class Demo:
+    def __init__(self, store, infer=None, live=False):
+        self.store, self.infer, self.live = store, infer, live
+        self.lock = threading.Lock()
+        self.active = None
+
+    def snapshot(self):
+        with self.lock:
+            active = {**self.active, "events": list(self.active["events"])} if self.active else None
+        cases = dict(wheel_cases.CASES)
+        if self.live:
+            cases["live"] = "Live · Pi sensor snapshot"
+        return {"host": socket.gethostname(), "cases": cases, "active": active,
+                "model_enabled": self.infer is not None, "runs": self.store.recent()}
+
+    def submit(self, case, use_model):
+        if case not in wheel_cases.CASES and not (case == "live" and self.live):
+            return False
+        with self.lock:
+            if self.active:
+                return False
+            started = utc()
+            self.active = {"case_id": case, "stage": "Queued", "started": started,
+                           "events": [{"utc": started, "message": "Queued"}]}
+        threading.Thread(target=self.run, args=(case, use_model), daemon=False).start()
+        return True
+
+    def stage(self, text):
+        stamp = utc()
+        print(f"{stamp} K2 {text}", flush=True)
+        with self.lock:
+            if self.active:
+                self.active["stage"] = text
+                self.active["events"].append({"utc": stamp, "message": text})
+
+    def run(self, case, use_model=True):
+        started = time.monotonic()
+        report = {"case_id": case, "started": utc(), "status": "started", "context": None, "ranking": []}
+        run_id = None
+        try:
+            self.stage("Collecting live IMU and camera summaries" if case == "live" else "Evaluating synthetic evidence")
+            if case == "live":
+                evidence, hardware = live_snapshot()
+                label, source, context, feasible = "Live · Pi sensor snapshot", "live snapshot", None, ()
+                report["hardware"] = hardware
+            else:
+                evidence = analyze(wheel_cases.observation(case))
+                label, source = wheel_cases.CASES[case], wheel_cases.SOURCE
+                context, feasible = wheel_cases.context_and_candidates(evidence)
+            weights, prior = self.store.history(context)
+            ordered = plasticity.rank_methods(feasible, weights)
+            ranking = [{"method": method, "weight": weights.get(method, plasticity.INITIAL),
+                        "evidence_ids": prior.get(method, [])} for method in ordered]
+            baseline = plasticity.rank_methods(feasible, {})
+            report.update(label=label, source=source, evidence=evidence, ranking=ranking, context=context,
+                          selected_before=ordered[0] if ordered else None,
+                          without_history=baseline[0] if baseline else None)
+            messages, schema = request_for(evidence, source, report.get("hardware"))
+            report["request"] = {"messages": messages, "schema": schema}
+            run_id = self.store.create(report)
+            self.stage(f"Saved first choice for run {run_id}")
+            decision = {"assessment": evidence["status"], "next_check": OPTIONS[evidence["status"]][0]}
+            model = {"status": "disabled", "source": "rules", "raw": None}
+            infer_start = time.monotonic()
+            if self.infer and use_model:
+                try:
+                    name, raw = self.infer(messages, schema, self.stage)
+                    accepted = validated(raw, schema)
+                    model.update(status="accepted" if accepted else "rejected", name=name, raw=raw,
+                                 source="Qwen" if accepted else "rules")
+                    if accepted:
+                        decision = raw
+                except (OSError, RuntimeError, ValueError, IndexError, KeyError, TypeError, SystemExit) as exc:
+                    model.update(status="unavailable", error=str(exc)[:220])
+            model["elapsed_s"] = round(time.monotonic() - infer_start, 2)
+            self.stage(f"Evidence {evidence['status']} · inference {model['status']}")
+            with self.lock:
+                events = list(self.active["events"]) if self.active else []
+            report.update(status="complete", model=model, decision=decision, events=events,
+                          next_check=CHECKS[decision["next_check"]], elapsed_s=round(time.monotonic() - started, 2))
+            outcomes = wheel_cases.outcomes(case)
+            self.store.finish(run_id, report, outcomes, learn=case in ("a1", "b"))
+            self.stage(f"Saved run {run_id}: {evidence['status']} · inference {model['status']}")
+        except Exception as exc:
+            report.update(status="error", error=str(exc)[:220])
+            if run_id is None:
+                self.store.create(report)
+            else:
+                self.store.finish(run_id, report, {}, learn=False)
+            self.stage(f"Run failed: {report['error']}")
+        finally:
+            with self.lock:
+                self.active = None
+
+
+def server_for(demo, port):
+    class Handler(BaseHTTPRequestHandler):
+        def host_is_local(self):
+            return self.headers.get("Host", "").rsplit(":", 1)[0] in ("localhost", "127.0.0.1")
+
+        def reply(self, status, content_type, body):
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; "
+                             "script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if not self.host_is_local():
+                return self.reply(403, "text/plain", b"Local SSH tunnel required.")
+            if self.path == "/":
+                return self.reply(200, "text/html; charset=utf-8", PAGE.read_bytes())
+            if self.path == "/api/state":
+                return self.reply(200, "application/json", json.dumps(demo.snapshot()).encode())
+            return self.reply(404, "text/plain", b"Not found.")
+
+        def do_POST(self):
+            if not self.host_is_local() or self.headers.get("Origin") != "http://" + self.headers.get("Host", ""):
+                return self.reply(403, "text/plain", b"Local origin required.")
+            if self.path != "/api/run":
+                return self.reply(404, "text/plain", b"Not found.")
+            mode = self.headers.get("X-Inference", "qwen")
+            if (mode not in ("qwen", "rules") or self.headers.get("Content-Length") not in (None, "0")
+                    or not demo.submit(self.headers.get("X-Scenario"), mode == "qwen")):
+                return self.reply(409, "text/plain", b"Unknown scenario or another run is active.")
+            return self.reply(202, "text/plain", b"Queued.")
+
+        def log_message(self, *_args):
+            pass
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--database", type=Path, default=Path.home() / "physical_ai" / "k2_wheel_demo.sqlite3")
+    parser.add_argument("--no-model", action="store_true", help="Use the deterministic fallback without a Pi model")
+    parser.add_argument("--model-size", choices=("0.6", "1.7"), default="0.6",
+                        help="Preferred cached Qwen3 size in billions, default 0.6")
+    parser.add_argument("--live-sensors", action="store_true", help="Allow on-demand read-only IMU and camera snapshots")
+    args = parser.parse_args()
+    provider = None if args.no_model else partial(pi_inference, preferred=args.model_size)
+    demo = Demo(Store(args.database), infer=provider, live=args.live_sensors)
+    with server_for(demo, args.port) as server:
+        print(f"K2 wheel advisory on http://127.0.0.1:{server.server_port}", flush=True)
+        server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
